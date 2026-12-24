@@ -13,7 +13,7 @@ PASSWORD_HASH = PasswordHash.recommended()
 DEFAULT_CONFIG = {
     "projects_dir": "",
     "obsidian_dir": "",
-    "google_calendar_credentials": "",
+    "calendar_keywords": [],
 }
 REQUIRED_CONFIG_FIELDS = {
     "projects_dir": "Pasta de projetos",
@@ -39,7 +39,16 @@ def load_settings(*, data_dir: Path | None = None) -> Settings:
         config = json.loads(config_path.read_text(encoding="utf-8"))
         if not isinstance(config, dict) or not all(isinstance(key, str) for key in config):
             raise ValueError("invalid config")
-        if any(key in DEFAULT_CONFIG and not isinstance(value, str) for key, value in config.items()):
+        if any(
+            key in DEFAULT_CONFIG and key != "calendar_keywords" and not isinstance(value, str)
+            for key, value in config.items()
+        ) or (
+            "calendar_keywords" in config
+            and (
+                not isinstance(config["calendar_keywords"], list)
+                or any(not isinstance(word, str) for word in config["calendar_keywords"])
+            )
+        ):
             raise ValueError("invalid config values")
         merged = {**DEFAULT_CONFIG, **{key: value for key, value in config.items() if key in DEFAULT_CONFIG}}
     except (OSError, ValueError, json.JSONDecodeError):
@@ -99,6 +108,11 @@ class AuthStore:
         config = self._read()
         for field in REQUIRED_CONFIG_FIELDS:
             config[field] = str(Path(values[field]).expanduser().resolve())
+        self.config_path.write_text(json.dumps(config, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    def save_calendar_keywords(self, keywords: list[str]) -> None:
+        config = self._read()
+        config["calendar_keywords"] = list(dict.fromkeys(word.strip() for word in keywords if word.strip()))
         self.config_path.write_text(json.dumps(config, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     def set_password(self, password: str) -> None:

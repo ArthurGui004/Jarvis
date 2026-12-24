@@ -209,6 +209,6 @@ def test_local_secrets_and_config_are_ignored_by_git():
     import subprocess
 
     root = Path(__file__).resolve().parents[1]
-    for filename in (".env", "config.json", "auth.json"):
+    for filename in (".env", "config.json", "auth.json", "google_calendar_token.json"):
         result = subprocess.run(["git", "check-ignore", "-q", filename], cwd=root, check=False)
         assert result.returncode == 0, f"{filename} is not ignored by Git"
