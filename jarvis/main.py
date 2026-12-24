@@ -13,6 +13,7 @@ from jarvis.auth import AuthStore, REQUIRED_CONFIG_FIELDS, load_settings
 from jarvis.conversation import ActionConfirmationService, ConversationService, NoopActionExecutor
 from jarvis.providers.base import ModelProvider
 from jarvis.providers.gemini import GeminiProvider
+from jarvis.research_service import ResearchService
 from jarvis.routers import calendar, conversation, projects, research
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -20,7 +21,7 @@ TEMPLATES_DIR = BASE_DIR / "templates"
 STATIC_DIR = BASE_DIR / "static"
 
 
-def create_app(*, data_dir: Path | None = None, session_secret: str | None = None, model_provider: ModelProvider | None = None, action_executor=None) -> FastAPI:
+def create_app(*, data_dir: Path | None = None, session_secret: str | None = None, model_provider: ModelProvider | None = None, action_executor=None, research_provider=None) -> FastAPI:
     """Build the FastAPI application with its local web interface."""
     settings = load_settings(data_dir=data_dir)
     auth_store = AuthStore(settings.config_path)
@@ -32,6 +33,8 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
     application.state.auth_store = auth_store
     application.state.conversation_service = ConversationService(model_provider if model_provider is not None else GeminiProvider())
     application.state.action_confirmation_service = ActionConfirmationService(action_executor or NoopActionExecutor())
+    application.state.research_provider = research_provider
+    application.state.research_service = ResearchService(research_provider, Path(str(auth_store.config().get("obsidian_dir", settings.data_dir)))) if research_provider else None
     templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
     application.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
