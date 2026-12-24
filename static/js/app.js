@@ -7,6 +7,7 @@ const messages = document.querySelector('#conversation-messages');
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 let pendingId = null;
 let activeRecognition = null;
+let lastFailedMessage = null;
 
 function setVoiceStatus(state, message) {
   if (!voiceStatus) return;
@@ -58,19 +59,25 @@ async function resolvePending(decision, expectedId = pendingId) {
     await refreshPending();
     return false;
   }
-  const response = await fetch('/api/conversation/confirmation', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-csrf-token': csrf },
-    body: JSON.stringify({ action_id: expectedId, decision }),
-  });
-  const data = await response.json();
-  const status = document.querySelector('#action-status');
-  status.textContent = response.ok
-    ? (decision === 'confirm' ? 'Ação autorizada.' : 'Ação cancelada.')
-    : (data.detail || 'Não foi possível resolver a ação.');
-  if (!response.ok) setVoiceStatus('error', status.textContent);
-  await refreshPending();
-  return response.ok;
+  try {
+    const response = await fetch('/api/conversation/confirmation', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-csrf-token': csrf },
+      body: JSON.stringify({ action_id: expectedId, decision }),
+    });
+    const data = await response.json();
+    const status = document.querySelector('#action-status');
+    status.textContent = response.ok
+      ? (decision === 'confirm' ? 'Ação autorizada.' : 'Ação cancelada.')
+      : (data.detail || 'Não foi possível resolver a ação.');
+    if (!response.ok) setVoiceStatus('error', status.textContent);
+    await refreshPending();
+    return response.ok;
+  } catch {
+    setVoiceStatus('error', 'Não foi possível enviar a confirmação. A ação continua pendente; tente novamente.');
+    document.querySelector('#action-status').textContent = 'Falha de conexão. Use os botões para tentar novamente.';
+    return false;
+  }
 }
 
 async function submitMessage(text) {
@@ -80,6 +87,7 @@ async function submitMessage(text) {
     messageInput?.focus();
     return;
   }
+  document.querySelector('#retry-message').hidden = true;
   setVoiceStatus('processing', 'Processando sua mensagem…');
   addMessage('Você', message, 'user');
   try {
@@ -90,6 +98,7 @@ async function submitMessage(text) {
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail || 'Não foi possível processar a mensagem.');
+    lastFailedMessage = null;
     addMessage('Jarvis', data.reply, 'assistant');
     if (data.pending_action) {
       pendingId = data.pending_action.id;
@@ -102,6 +111,8 @@ async function submitMessage(text) {
     if (!speakReply(data.reply)) setVoiceStatus('idle', 'Resposta exibida. Áudio não disponível neste navegador.');
     else setVoiceStatus('idle', 'Resposta pronta. Você pode continuar por voz ou texto.');
   } catch (error) {
+    lastFailedMessage = message;
+    document.querySelector('#retry-message').hidden = false;
     setVoiceStatus('error', error.message || 'Falha ao conversar. Você ainda pode digitar e tentar novamente.');
   }
 }
@@ -172,6 +183,9 @@ document.querySelector('#confirm-action')?.addEventListener('click', () => resol
 document.querySelector('#cancel-action')?.addEventListener('click', () => resolvePending('cancel'));
 document.querySelector('#voice-action')?.addEventListener('click', () => startRecognition('confirmation'));
 document.querySelector('#voice-input')?.addEventListener('click', () => startRecognition('message'));
+document.querySelector('#retry-message')?.addEventListener('click', () => {
+  if (lastFailedMessage) void submitMessage(lastFailedMessage);
+});
 messageForm?.addEventListener('submit', (event) => {
   event.preventDefault();
   void submitMessage(messageInput?.value || '');

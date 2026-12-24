@@ -170,7 +170,8 @@ def test_oauth_callback_displays_cancel_and_exchange_errors(tmp_path):
     provider.fail_exchange = True
     failed = client.get("/api/calendar/oauth/callback", params={"code": "fake-code", "state": query["state"][0]}, headers={"sec-fetch-site": "cross-site"}, follow_redirects=False)
     assert failed.status_code == 303
-    assert "Falha simulada ao conectar" in client.get("/").text
+    assert "Não foi possível concluir a conexão" in client.get("/").text
+    assert "Falha simulada ao conectar" not in client.get("/").text
 
 
 def test_configure_post_without_keywords_preserves_existing_list(tmp_path):
@@ -189,7 +190,10 @@ def test_calendar_failure_returns_retryable_error_and_refresh_recovers(tmp_path)
     failed = client.get("/api/calendar/events")
     assert failed.status_code == 503
     assert failed.json()["retry"] is True
-    assert "Falha simulada" in failed.json()["detail"]
+    assert "Falha simulada" not in failed.json()["detail"]
+    assert "tente novamente" in failed.json()["detail"]
+    log_path = tmp_path / "jarvis" / "logs" / "jarvis.log"
+    assert "Falha simulada ao consultar a agenda" in log_path.read_text(encoding="utf-8")
     token = csrf_token(client.get("/").text)
     assert client.post("/api/calendar/refresh").status_code == 403
     assert client.post("/api/calendar/refresh", headers={"x-csrf-token": token, "origin": "https://example.com"}).status_code == 403
