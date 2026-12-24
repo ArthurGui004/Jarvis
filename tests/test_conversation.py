@@ -80,12 +80,11 @@ def test_conversation_validates_intent_and_derives_tool_in_backend(tmp_path):
     response = post_message(client)
 
     assert response.status_code == 200
-    assert response.json() == {
-        "intent": "open_project",
-        "parameters": {"project_name": "Jarvis"},
-        "reply": "Vou preparar o projeto.",
-        "tool": "projects.open_project",
+    assert {key: value for key, value in response.json().items() if key != "pending_action"} == {
+        "intent": "open_project", "parameters": {"project_name": "Jarvis"},
+        "reply": "Vou preparar o projeto.", "tool": "projects.open_project",
     }
+    assert response.json()["pending_action"]["target"] == {"project_name": "Jarvis"}
     assert provider.messages == ["abrir o projeto Jarvis"]
 
 
@@ -171,12 +170,11 @@ def test_gemini_sdk_schema_reaches_stub_transport_and_returns_valid_intent(tmp_p
     response = post_message(client)
 
     assert response.status_code == 200
-    assert response.json() == {
-        "intent": "open_project",
-        "parameters": {"project_name": "Jarvis"},
-        "reply": "Vou abrir o projeto.",
-        "tool": "projects.open_project",
+    assert {key: value for key, value in response.json().items() if key != "pending_action"} == {
+        "intent": "open_project", "parameters": {"project_name": "Jarvis"},
+        "reply": "Vou abrir o projeto.", "tool": "projects.open_project",
     }
+    assert response.json()["pending_action"]["target"] == {"project_name": "Jarvis"}
     assert captured["method"] == "post"
     assert "generateContent" in captured["path"]
     serialized_request = json.dumps(captured["request"], default=str)
@@ -229,3 +227,95 @@ def test_unexpected_provider_exception_becomes_controlled_503(tmp_path):
 
     assert response.status_code == 503
     assert response.json()["detail"] == "O provedor configurado não conseguiu responder."
+
+
+class RecordingExecutor:
+    def __init__(self):
+        self.calls = []
+
+    def execute(self, tool, target):
+        self.calls.append((tool, dict(target)))
+        return {"done": True}
+
+
+def pending_action_client(tmp_path, executor):
+    provider = FakeModelProvider(json.dumps({
+        "intent": "open_project", "parameters": {"project_name": "Jarvis"}, "reply": "Posso abrir o projeto.",
+    }))
+    client = TestClient(create_app(data_dir=tmp_path / "jarvis", model_provider=provider, action_executor=executor), base_url="http://127.0.0.1")
+    create_password(client)
+    (tmp_path / "projects").mkdir(exist_ok=True)
+    (tmp_path / "obsidian").mkdir(exist_ok=True)
+    configure(client, tmp_path / "projects", tmp_path / "obsidian")
+    return client
+
+
+def resolve_action(client, action_id, decision, **extra):
+    return client.post(
+        "/api/conversation/confirmation",
+        json={"action_id": action_id, "decision": decision, **extra},
+        headers={"x-csrf-token": csrf_token(client)},
+    )
+
+
+def test_sensitive_action_waits_for_explicit_confirmation_and_target_is_immutable(tmp_path):
+    executor = RecordingExecutor()
+    client = pending_action_client(tmp_path, executor)
+    result = post_message(client).json()
+    action = result["pending_action"]
+    assert executor.calls == []
+    assert client.get("/api/conversation/pending").json()["pending_action"] == action
+    assert action["description"] == "Executar projects.open_project"
+    assert action["target"] == {"project_name": "Jarvis"}
+
+    tampered = resolve_action(client, action["id"], "confirm", target={"project_name": "Outro"})
+    assert tampered.status_code == 422
+    assert executor.calls == []
+
+    confirmed = resolve_action(client, action["id"], "confirm")
+    assert confirmed.status_code == 200
+    assert executor.calls == [("projects.open_project", {"project_name": "Jarvis"})]
+    assert client.get("/api/conversation/pending").json() == {"pending_action": None}
+    repeated = resolve_action(client, action["id"], "confirm")
+    assert repeated.status_code == 409
+    assert len(executor.calls) == 1
+
+
+def test_cancellation_discards_pending_action_without_execution(tmp_path):
+    executor = RecordingExecutor()
+    client = pending_action_client(tmp_path, executor)
+    action = post_message(client).json()["pending_action"]
+    cancelled = resolve_action(client, action["id"], "cancel")
+    assert cancelled.status_code == 200
+    assert cancelled.json()["status"] == "cancelled"
+    assert client.get("/api/conversation/pending").json() == {"pending_action": None}
+    assert executor.calls == []
+
+
+@pytest.mark.parametrize("decision", ["approve", "yes", ""])
+def test_invalid_decisions_do_not_execute_or_discard_action(tmp_path, decision):
+    executor = RecordingExecutor()
+    client = pending_action_client(tmp_path, executor)
+    action = post_message(client).json()["pending_action"]
+    response = resolve_action(client, action["id"], decision)
+    assert response.status_code == 422
+    assert executor.calls == []
+    assert client.get("/api/conversation/pending").json()["pending_action"]["id"] == action["id"]
+
+
+def test_pending_confirmation_does_not_survive_process_restart(tmp_path):
+    executor = RecordingExecutor()
+    client = pending_action_client(tmp_path, executor)
+    action = post_message(client).json()["pending_action"]
+
+    restarted = TestClient(create_app(data_dir=tmp_path / "jarvis", model_provider=FakeModelProvider("{}"), action_executor=executor), base_url="http://127.0.0.1")
+    page = restarted.get("/login")
+    form = FormTokenParser()
+    form.feed(page.text)
+    assert restarted.post("/login", data={"password": "senha-local-segura-2026", "csrf_token": form.token}, follow_redirects=False).status_code == 303
+    configure(restarted, tmp_path / "projects", tmp_path / "obsidian")
+
+    assert restarted.get("/api/conversation/pending").json() == {"pending_action": None}
+    response = resolve_action(restarted, action["id"], "confirm")
+    assert response.status_code == 409
+    assert executor.calls == []
