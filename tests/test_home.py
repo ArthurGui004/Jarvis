@@ -1,5 +1,41 @@
-def test_homepage_renders_jarvis_interface(client):
-    response = client.get("/")
-    assert response.status_code == 200
-    assert "Jarvis" in response.text
-    assert 'id="chat-panel"' in response.text
+from html.parser import HTMLParser
+
+
+def test_homepage_renders_after_first_access_and_configuration(client):
+    class CsrfParser(HTMLParser):
+        token = None
+
+        def handle_starttag(self, tag, attrs):
+            attributes = dict(attrs)
+            if tag == "input" and attributes.get("name") == "csrf_token":
+                self.token = attributes.get("value")
+
+    setup = client.get("/setup")
+    parser = CsrfParser()
+    parser.feed(setup.text)
+    created = client.post(
+        "/setup",
+        data={"password": "senha-local-segura-2026", "csrf_token": parser.token},
+        follow_redirects=False,
+    )
+    assert created.status_code == 303
+
+    data_dir = client.app.state.auth_store.config_path.parent
+    projects = data_dir / "projects"
+    obsidian = data_dir / "obsidian"
+    projects.mkdir()
+    obsidian.mkdir()
+    config_page = client.get("/configure")
+    parser = CsrfParser()
+    parser.feed(config_page.text)
+    saved = client.post(
+        "/configure",
+        data={"projects_dir": str(projects), "obsidian_dir": str(obsidian), "csrf_token": parser.token},
+        follow_redirects=False,
+    )
+    assert saved.status_code == 303
+
+    home = client.get("/")
+    assert home.status_code == 200
+    assert 'id="chat-panel"' in home.text
+    assert "Configurar pastas" in home.text

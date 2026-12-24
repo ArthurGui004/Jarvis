@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} · Jarvis</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='/css/styles.css') }}">
+</head>
+<body>
+  <main class="app-shell">
+    <section class="chat-panel auth-panel">
+      <p class="eyebrow">CONFIGURAÇÃO LOCAL</p>
+      <h1>Prepare suas pastas</h1>
+      <p>Informe os caminhos absolutos para pastas que já existem neste computador.</p>
+      <form method="post" action="/configure">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="projects_dir">Pasta de projetos</label>
+        <input id="projects_dir" name="projects_dir" type="text" value="{{ values.projects_dir }}" autocomplete="off" required>
+        {% if errors.projects_dir %}<p class="auth-error" role="alert">{{ errors.projects_dir }}</p>{% endif %}
+        <label for="obsidian_dir">Pasta do Obsidian</label>
+        <input id="obsidian_dir" name="obsidian_dir" type="text" value="{{ values.obsidian_dir }}" autocomplete="off" required>
+        {% if errors.obsidian_dir %}<p class="auth-error" role="alert">{{ errors.obsidian_dir }}</p>{% endif %}
+        <button type="submit">Salvar configuração</button>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

@@ -151,7 +151,12 @@ activemq-data/
 
 # Environments
 .env
+.env.*
+!.env.example
 .envrc
+config.json
+auth.json
+.config.json.*
 .venv
 env/
 venv/
