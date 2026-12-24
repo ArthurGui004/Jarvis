@@ -185,6 +185,39 @@ def test_gemini_sdk_schema_reaches_stub_transport_and_returns_valid_intent(tmp_p
     assert "additionalProperties" not in serialized_request
 
 
+def test_invalid_gemini_sdk_response_returns_422(tmp_path, monkeypatch):
+    model_json = json.dumps({
+        "intent": "open_project",
+        "project_name": "",
+        "query": "unexpected query",
+        "reply": "Não consigo validar essa intenção.",
+    })
+
+    def fake_request(self, http_method, path, request_dict, http_options=None):
+        return _api_client.SdkHttpResponse(
+            headers={"content-type": "application/json"},
+            body=json.dumps({
+                "candidates": [{
+                    "content": {"parts": [{"text": model_json}], "role": "model"},
+                    "finishReason": "STOP",
+                }],
+            }),
+        )
+
+    monkeypatch.setattr(_api_client.BaseApiClient, "request", fake_request)
+    client = ready_client(tmp_path, GeminiProvider(api_key="test-only-key"))
+
+    response = post_message(client)
+
+    assert response.status_code == 422
+    assert "open_project" in response.json()["detail"]
+
+
+def test_empty_gemini_model_uses_default(monkeypatch):
+    monkeypatch.setenv("GEMINI_MODEL", "   ")
+    assert GeminiProvider(api_key="test-only-key").model == "gemini-3.8-flash"
+
+
 def test_unexpected_provider_exception_becomes_controlled_503(tmp_path):
     class BrokenProvider:
         async def generate_intent(self, message):

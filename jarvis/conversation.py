@@ -66,7 +66,7 @@ class ConversationService:
     async def respond(self, message: str) -> dict[str, object]:
         try:
             raw_response = await self.provider.generate_intent(message)
-        except ProviderUnavailableError:
+        except (ProviderUnavailableError, InvalidModelIntentError):
             raise
         except Exception as exc:
             raise ProviderUnavailableError("O provedor configurado não conseguiu responder.") from exc

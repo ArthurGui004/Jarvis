@@ -27,7 +27,8 @@ class GeminiProvider:
 
     def __init__(self, api_key: str | None = None, model: str | None = None):
         self.api_key = api_key or os.getenv("GEMINI_API_KEY", "").strip()
-        self.model = model or os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip()
+        configured_model = model if model is not None else os.getenv("GEMINI_MODEL", "")
+        self.model = configured_model.strip() or "gemini-3.8-flash"
 
     async def generate_intent(self, message: str) -> str:
         if not self.api_key:
