@@ -43,6 +43,8 @@ def test_homepage_renders_after_first_access_and_configuration(client):
     assert 'id="voice-input"' in home.text
     assert 'id="voice-action"' in home.text
     assert 'id="voice-status"' in home.text
+    assert 'id="retry-message"' in home.text
+    assert 'id="retry-message"' in home.text
     script = client.get("/static/js/app.js")
     assert script.status_code == 200
     assert "webkitSpeechRecognition" in script.text

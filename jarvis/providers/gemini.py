@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 import os
 from typing import Literal
 
@@ -9,6 +10,24 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from jarvis.conversation import InvalidModelIntentError, ModelIntent
 from jarvis.providers.base import ProviderUnavailableError
+from jarvis.diagnostics import log_error, safe_error_text
+
+logger = logging.getLogger("jarvis")
+MAX_ATTEMPTS = 3
+INITIAL_BACKOFF_SECONDS = 0.1
+
+
+def _is_transient_error(error: Exception) -> bool:
+    status = getattr(error, "status_code", getattr(error, "code", None))
+    try:
+        if int(status) in {408, 425, 429, 500, 502, 503, 504}:
+            return True
+    except (TypeError, ValueError):
+        pass
+    if isinstance(error, (TimeoutError, ConnectionError)):
+        return True
+    name = type(error).__name__.casefold()
+    return any(part in name for part in ("timeout", "connecterror", "transporterror"))
 
 
 class GeminiIntentSchema(BaseModel):
@@ -48,18 +67,29 @@ class GeminiProvider:
             from google.genai import types
 
             client = genai.Client(api_key=self.api_key)
-            response = await asyncio.to_thread(
-                client.models.generate_content,
-                model=self.model,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    response_schema=GeminiIntentSchema,
-                ),
-            )
+            response = None
+            for attempt in range(MAX_ATTEMPTS):
+                try:
+                    response = await asyncio.to_thread(
+                        client.models.generate_content,
+                        model=self.model,
+                        contents=prompt,
+                        config=types.GenerateContentConfig(
+                            response_mime_type="application/json",
+                            response_schema=GeminiIntentSchema,
+                        ),
+                    )
+                    break
+                except Exception as exc:
+                    if attempt + 1 >= MAX_ATTEMPTS or not _is_transient_error(exc):
+                        raise
+                    delay = INITIAL_BACKOFF_SECONDS * (2**attempt)
+                    logger.warning("Gemini transient failure (%s): %s; retry %s/%s in %.1fs", type(exc).__name__, safe_error_text(exc), attempt + 1, MAX_ATTEMPTS - 1, delay)
+                    await asyncio.sleep(delay)
         except InvalidModelIntentError:
             raise
         except Exception as exc:
+            log_error(logger, "Gemini request", exc)
             raise ProviderUnavailableError("O provedor Gemini não conseguiu responder.") from exc
         if not response.text:
             raise ProviderUnavailableError("O provedor Gemini retornou uma resposta vazia.")

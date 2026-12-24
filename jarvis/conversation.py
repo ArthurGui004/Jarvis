@@ -9,6 +9,10 @@ from types import MappingProxyType
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from jarvis.providers.base import ModelProvider, ProviderUnavailableError
+from jarvis.diagnostics import log_error
+import logging
+
+logger = logging.getLogger("jarvis")
 
 ALLOWED_TOOLS = {
     "open_project": "projects.open_project",
@@ -137,6 +141,7 @@ class ConversationService:
         except (ProviderUnavailableError, InvalidModelIntentError):
             raise
         except Exception as exc:
+            log_error(logger, "Conversation provider", exc)
             raise ProviderUnavailableError("O provedor configurado não conseguiu responder.") from exc
         try:
             intent = ModelIntent.model_validate_json(raw_response)

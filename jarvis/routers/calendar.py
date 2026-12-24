@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from jarvis.providers.calendar_base import CalendarIntegrationError
+from jarvis.diagnostics import log_error
 
 router = APIRouter(prefix="/api/calendar", tags=["calendar"])
 
@@ -22,7 +23,8 @@ async def oauth_start(request: Request):
     try:
         location = request.app.state.calendar_provider.authorization_url(redirect_uri, state)
     except CalendarIntegrationError as exc:
-        request.session["calendar_error"] = str(exc)
+        log_error(request.app.state.logger, "Google Calendar OAuth start", exc)
+        request.session["calendar_error"] = "A conexão com o Google Agenda está indisponível. Verifique a configuração e tente novamente."
         return RedirectResponse("/", status_code=303)
     return RedirectResponse(location, status_code=302)
 
@@ -43,7 +45,8 @@ async def oauth_callback(request: Request, code: str = "", state: str = "", erro
         await request.app.state.calendar_provider.exchange_code(code, redirect_uri)
         request.session.pop("calendar_error", None)
     except CalendarIntegrationError as exc:
-        request.session["calendar_error"] = str(exc)
+        log_error(request.app.state.logger, "Google Calendar OAuth callback", exc)
+        request.session["calendar_error"] = "Não foi possível concluir a conexão com o Google Agenda. Tente novamente."
     return RedirectResponse("/", status_code=303)
 
 
@@ -52,8 +55,10 @@ async def get_events(request: Request):
     try:
         return await _service(request).upcoming_events()
     except CalendarIntegrationError as exc:
-        return JSONResponse({"detail": str(exc), "retry": True}, status_code=503)
-    except Exception:
+        log_error(request.app.state.logger, "Google Calendar events", exc)
+        return JSONResponse({"detail": "Google Agenda indisponível. Verifique a conexão ou autorização e tente novamente.", "retry": True}, status_code=503)
+    except Exception as exc:
+        log_error(request.app.state.logger, "Google Calendar events", exc)
         return JSONResponse({"detail": "Não foi possível carregar os eventos da agenda.", "retry": True}, status_code=503)
 
 

@@ -87,3 +87,17 @@ def test_research_uses_vault_updated_through_configuration(tmp_path):
     assert result.status_code == 200
     assert (new_vault / "99 - Jarvis" / "Pesquisas" / "Tema-atualizado.md").exists()
     assert not (tmp_path / "vault" / "99 - Jarvis" / "Pesquisas" / "Tema-atualizado.md").exists()
+
+
+def test_research_failure_is_generic_retryable_and_logged(tmp_path):
+    class OfflineResearchProvider:
+        async def research(self, topic):
+            raise RuntimeError("upstream private detail")
+
+    client = ready_client(tmp_path, OfflineResearchProvider())
+    response = post_research(client, "Tema offline")
+    assert response.status_code == 503
+    assert response.json()["retry"] is True
+    assert "upstream private detail" not in response.json()["detail"]
+    log = (tmp_path / "data" / "logs" / "jarvis.log").read_text(encoding="utf-8")
+    assert "upstream private detail" in log

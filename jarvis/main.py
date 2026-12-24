@@ -9,6 +9,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from jarvis.auth import AuthStore, REQUIRED_CONFIG_FIELDS, load_settings
+from jarvis.diagnostics import configure_logging, log_error
 from jarvis.conversation import ActionConfirmationService, ConversationService, NoopActionExecutor
 from jarvis.providers.base import ModelProvider
 from jarvis.providers.gemini import GeminiProvider
@@ -27,6 +28,7 @@ STATIC_DIR = BASE_DIR / "static"
 def create_app(*, data_dir: Path | None = None, session_secret: str | None = None, model_provider: ModelProvider | None = None, action_executor=None, research_provider=None, calendar_provider: CalendarProvider | None = None) -> FastAPI:
     """Build the FastAPI application with its local web interface."""
     settings = load_settings(data_dir=data_dir)
+    logger = configure_logging(settings.data_dir)
     auth_store = AuthStore(settings.config_path)
     application = FastAPI(
         title="Jarvis",
@@ -34,6 +36,7 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
         version="0.1.0",
     )
     application.state.auth_store = auth_store
+    application.state.logger = logger
     application.state.conversation_service = ConversationService(model_provider if model_provider is not None else GeminiProvider())
     application.state.project_service = ProjectService(lambda: Path(str(auth_store.config().get("projects_dir", ""))))
     effective_executor = action_executor or ProjectActionExecutor(application.state.project_service, NoopActionExecutor())
@@ -53,6 +56,11 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
     application.include_router(research.router)
     application.include_router(calendar.router)
     application.include_router(conversation.router)
+
+    @application.exception_handler(Exception)
+    async def safe_unexpected_error(request: Request, exc: Exception):
+        log_error(logger, f"HTTP {request.method} {request.url.path}", exc)
+        return JSONResponse({"detail": "Ocorreu um erro interno. Consulte o log local para detalhes."}, status_code=500)
 
     @application.middleware("http")
     async def protect_local_requests(request: Request, call_next):
