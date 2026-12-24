@@ -84,8 +84,13 @@ class ActionConfirmationService:
         tool = ALLOWED_TOOLS.get(intent)
         if tool is None or set(parameters) != REQUIRED_PARAMETERS.get(intent):
             raise InvalidModelIntentError("A ação solicitada não pode ser confirmada.")
-        frozen_target = tuple(sorted((str(key), str(value)) for key, value in parameters.items()))
-        action = PendingAction(secrets.token_urlsafe(24), f"Executar {tool}", frozen_target, tool)
+        return self.request_target(tool, parameters, f"Executar {tool}")
+
+    def request_target(self, tool: str, target: dict[str, str], description: str) -> PendingAction:
+        if tool not in ALLOWED_TOOLS.values() or not target:
+            raise InvalidModelIntentError("A ação solicitada não pode ser confirmada.")
+        frozen_target = tuple(sorted((str(key), str(value)) for key, value in target.items()))
+        action = PendingAction(secrets.token_urlsafe(24), description, frozen_target, tool)
         with self._lock:
             if self._pending:
                 raise InvalidModelIntentError("Resolva a ação pendente antes de solicitar outra.")

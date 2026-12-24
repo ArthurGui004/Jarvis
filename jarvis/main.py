@@ -16,6 +16,7 @@ from jarvis.research_service import ResearchService
 from jarvis.calendar_service import CalendarService
 from jarvis.providers.calendar_base import CalendarProvider
 from jarvis.providers.google_calendar import GoogleCalendarProvider
+from jarvis.projects import ProjectActionExecutor, ProjectService
 from jarvis.routers import calendar, conversation, projects, research
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -34,7 +35,9 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
     )
     application.state.auth_store = auth_store
     application.state.conversation_service = ConversationService(model_provider if model_provider is not None else GeminiProvider())
-    application.state.action_confirmation_service = ActionConfirmationService(action_executor or NoopActionExecutor())
+    application.state.project_service = ProjectService(lambda: Path(str(auth_store.config().get("projects_dir", ""))))
+    effective_executor = action_executor or ProjectActionExecutor(application.state.project_service, NoopActionExecutor())
+    application.state.action_confirmation_service = ActionConfirmationService(effective_executor)
     application.state.research_provider = research_provider
     application.state.research_service = ResearchService(
         research_provider,
