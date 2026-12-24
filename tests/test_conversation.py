@@ -51,6 +51,7 @@ def ready_client(tmp_path, provider):
     projects = tmp_path / "projects"
     obsidian = tmp_path / "obsidian"
     projects.mkdir()
+    (projects / "Jarvis").mkdir()
     obsidian.mkdir()
     client = TestClient(
         create_app(data_dir=tmp_path / "jarvis", model_provider=provider),
@@ -84,7 +85,7 @@ def test_conversation_validates_intent_and_derives_tool_in_backend(tmp_path):
         "intent": "open_project", "parameters": {"project_name": "Jarvis"},
         "reply": "Vou preparar o projeto.", "tool": "projects.open_project",
     }
-    assert response.json()["pending_action"]["target"] == {"project_name": "Jarvis"}
+    assert response.json()["pending_action"]["target"] == {"project_path": str((tmp_path / "projects" / "Jarvis").resolve())}
     assert provider.messages == ["abrir o projeto Jarvis"]
 
 
@@ -174,7 +175,7 @@ def test_gemini_sdk_schema_reaches_stub_transport_and_returns_valid_intent(tmp_p
         "intent": "open_project", "parameters": {"project_name": "Jarvis"},
         "reply": "Vou abrir o projeto.", "tool": "projects.open_project",
     }
-    assert response.json()["pending_action"]["target"] == {"project_name": "Jarvis"}
+    assert response.json()["pending_action"]["target"] == {"project_path": str((tmp_path / "projects" / "Jarvis").resolve())}
     assert captured["method"] == "post"
     assert "generateContent" in captured["path"]
     serialized_request = json.dumps(captured["request"], default=str)
@@ -246,6 +247,7 @@ def pending_action_client(tmp_path, executor):
     create_password(client)
     (tmp_path / "projects").mkdir(exist_ok=True)
     (tmp_path / "obsidian").mkdir(exist_ok=True)
+    (tmp_path / "projects" / "Jarvis").mkdir(exist_ok=True)
     configure(client, tmp_path / "projects", tmp_path / "obsidian")
     return client
 
@@ -265,8 +267,8 @@ def test_sensitive_action_waits_for_explicit_confirmation_and_target_is_immutabl
     action = result["pending_action"]
     assert executor.calls == []
     assert client.get("/api/conversation/pending").json()["pending_action"] == action
-    assert action["description"] == "Executar projects.open_project"
-    assert action["target"] == {"project_name": "Jarvis"}
+    assert action["description"].startswith("Abrir Jarvis no editor (")
+    assert action["target"] == {"project_path": str((tmp_path / "projects" / "Jarvis").resolve())}
 
     tampered = resolve_action(client, action["id"], "confirm", target={"project_name": "Outro"})
     assert tampered.status_code == 422
@@ -274,7 +276,7 @@ def test_sensitive_action_waits_for_explicit_confirmation_and_target_is_immutabl
 
     confirmed = resolve_action(client, action["id"], "confirm")
     assert confirmed.status_code == 200
-    assert executor.calls == [("projects.open_project", {"project_name": "Jarvis"})]
+    assert executor.calls == [("projects.open_project", {"project_path": str((tmp_path / "projects" / "Jarvis").resolve())})]
     assert client.get("/api/conversation/pending").json() == {"pending_action": None}
     repeated = resolve_action(client, action["id"], "confirm")
     assert repeated.status_code == 409
