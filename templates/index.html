@@ -22,6 +22,13 @@
     <div class="dashboard-layout">
       <section id="chat-panel" class="chat-panel" aria-labelledby="welcome-title">
         <div class="welcome-card"><p class="eyebrow">PRONTO PARA COMEÇAR</p><h2 id="welcome-title">Como posso ajudar?</h2><p>A conversa, a pesquisa e as integrações do Jarvis ficarão disponíveis aqui.</p></div>
+        <div id="conversation-messages" class="conversation-messages" aria-live="polite" aria-relevant="additions"></div>
+        <form id="message-form" class="message-form">
+          <label for="message-input">Sua mensagem ou transcrição</label>
+          <textarea id="message-input" rows="3" maxlength="4000" placeholder="Digite ou use o microfone"></textarea>
+          <div class="message-actions"><button id="voice-input" type="button">Falar</button><button id="send-message" type="submit">Enviar</button></div>
+          <p id="voice-status" class="voice-status" data-state="idle" role="status" aria-live="polite">Você pode digitar ou falar.</p>
+        </form>
       </section>
       <aside id="calendar-panel" class="calendar-panel" aria-labelledby="calendar-title">
         <div class="calendar-heading"><div><p class="eyebrow">PRÓXIMOS SETE DIAS</p><h2 id="calendar-title">Google Agenda</h2></div><button id="calendar-retry" type="button" class="calendar-retry">Atualizar</button></div>

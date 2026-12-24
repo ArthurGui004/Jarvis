@@ -39,3 +39,13 @@ def test_homepage_renders_after_first_access_and_configuration(client):
     assert home.status_code == 200
     assert 'id="chat-panel"' in home.text
     assert "Configurar pastas" in home.text
+    assert 'id="message-input"' in home.text
+    assert 'id="voice-input"' in home.text
+    assert 'id="voice-action"' in home.text
+    assert 'id="voice-status"' in home.text
+    script = client.get("/static/js/app.js")
+    assert script.status_code == 200
+    assert "webkitSpeechRecognition" in script.text
+    assert "SpeechSynthesisUtterance" in script.text
+    assert "startRecognition('confirmation')" in script.text
+    assert "Comando não reconhecido" in script.text
