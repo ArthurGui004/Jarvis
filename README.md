@@ -16,6 +16,8 @@ PowerShell, na raiz do repositório:
     python -m pip install --upgrade pip
     pip install -r requirements-dev.txt
 
+Copie `.env.example` para `.env` e preencha as chaves de serviços externos. Na primeira execução, o Jarvis pede uma senha e os caminhos absolutos das pastas de projetos e Obsidian. Esses caminhos ficam em `config.json` no diretório local de dados; o hash da senha fica em `auth.json`. A chave da sessão é gerada novamente a cada inicialização.
+
 Linux/macOS:
 
     python3 -m venv .venv
@@ -48,4 +50,4 @@ Os testes usam a interface HTTP da aplicação e não dependem de serviços exte
     static/js/app.js
     tests/
 
-As integrações de projetos, pesquisa, agenda, autenticação e conversa serão implementadas nos tickets seguintes.
+As integrações de projetos, pesquisa, agenda e conversa serão implementadas nos tickets seguintes.

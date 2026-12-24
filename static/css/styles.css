@@ -17,3 +17,15 @@ body { min-width: 320px; min-height: 100vh; margin: 0; background: radial-gradie
 .welcome-card { max-width: 38rem; margin: 10vh auto 0; text-align: center; }
 .welcome-card h2 { margin: .75rem 0; font-size: clamp(1.5rem, 4vw, 2.25rem); letter-spacing: -.04em; }
 .welcome-card p:last-child { color: #9ca3af; line-height: 1.7; }
+.auth-panel { max-width: 34rem; min-height: 0; margin: 12vh auto 0; }
+.auth-panel > p:not(.eyebrow):not(.auth-error) { color: #9ca3af; line-height: 1.6; }
+.auth-panel h1 { letter-spacing: -.04em; }
+.auth-panel form { display: grid; gap: .8rem; margin-top: 1.5rem; }
+.auth-panel label { font-weight: 650; }
+.auth-panel input { width: 100%; padding: .85rem 1rem; color: #e5e7eb; border: 1px solid #475569; border-radius: .6rem; background: #0b1120; font: inherit; }
+.auth-panel button { justify-self: start; margin-top: .5rem; padding: .8rem 1.2rem; color: #0b1120; border: 0; border-radius: .6rem; background: #93c5fd; font: inherit; font-weight: 700; cursor: pointer; }
+.auth-panel :focus-visible { outline: 3px solid #60a5fa; outline-offset: 3px; }
+.auth-error { padding: .75rem 1rem; color: #fecaca; border: 1px solid #7f1d1d; border-radius: .6rem; background: #450a0a; }
+.logout-button { padding: .55rem .85rem; color: #bfdbfe; border: 1px solid #475569; border-radius: .55rem; background: transparent; font: inherit; cursor: pointer; }
+.settings-link { color: #bfdbfe; font-size: .9rem; }
+.settings-link:focus-visible, .logout-button:focus-visible { outline: 3px solid #60a5fa; outline-offset: 3px; }
