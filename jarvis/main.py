@@ -3,7 +3,7 @@
 from pathlib import Path
 import secrets
 
-from fastapi import FastAPI, Request
+from fastapi import BackgroundTasks, FastAPI, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.middleware.sessions import SessionMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -25,7 +25,7 @@ TEMPLATES_DIR = BASE_DIR / "templates"
 STATIC_DIR = BASE_DIR / "static"
 
 
-def create_app(*, data_dir: Path | None = None, session_secret: str | None = None, model_provider: ModelProvider | None = None, action_executor=None, research_provider=None, calendar_provider: CalendarProvider | None = None) -> FastAPI:
+def create_app(*, data_dir: Path | None = None, session_secret: str | None = None, model_provider: ModelProvider | None = None, action_executor=None, research_provider=None, calendar_provider: CalendarProvider | None = None, shutdown_callback=None) -> FastAPI:
     """Build the FastAPI application with its local web interface."""
     settings = load_settings(data_dir=data_dir)
     logger = configure_logging(settings.data_dir)
@@ -37,6 +37,7 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
     )
     application.state.auth_store = auth_store
     application.state.logger = logger
+    application.state.shutdown_callback = shutdown_callback
     application.state.conversation_service = ConversationService(model_provider if model_provider is not None else GeminiProvider())
     application.state.project_service = ProjectService(lambda: Path(str(auth_store.config().get("projects_dir", ""))))
     effective_executor = action_executor or ProjectActionExecutor(application.state.project_service, NoopActionExecutor())
@@ -237,12 +238,28 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
         return templates.TemplateResponse(
             request=request,
             name="index.html",
-            context={"title": "Jarvis", "csrf_token": request.session["csrf_token"], "calendar_error": request.session.get("calendar_error")},
+            context={
+                "title": "Jarvis",
+                "csrf_token": request.session["csrf_token"],
+                "calendar_error": request.session.get("calendar_error"),
+                "shutdown_available": callable(request.app.state.shutdown_callback),
+            },
         )
 
     @application.get("/health", name="health")
     async def health():
         return {"status": "ok", "service": "jarvis"}
+
+    @application.post("/api/shutdown", name="shutdown")
+    async def shutdown(request: Request, background_tasks: BackgroundTasks):
+        callback = request.app.state.shutdown_callback
+        if not callable(callback):
+            return JSONResponse(
+                {"detail": "Use Ctrl+C no terminal para encerrar o Jarvis."},
+                status_code=503,
+            )
+        background_tasks.add_task(callback)
+        return {"status": "shutting_down"}
 
     return application
 

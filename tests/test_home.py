@@ -45,9 +45,12 @@ def test_homepage_renders_after_first_access_and_configuration(client):
     assert 'id="voice-status"' in home.text
     assert 'id="retry-message"' in home.text
     assert 'id="retry-message"' in home.text
+    assert 'id="shutdown-app"' not in home.text
     script = client.get("/static/js/app.js")
     assert script.status_code == 200
     assert "webkitSpeechRecognition" in script.text
+    assert "window.confirm('Encerrar o servidor Jarvis? Isso desconectará esta interface.')" in script.text
+    assert "fetch('/api/shutdown'" in script.text
     assert "SpeechSynthesisUtterance" in script.text
     assert "startRecognition('confirmation')" in script.text
     assert "Comando não reconhecido" in script.text

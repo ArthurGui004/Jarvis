@@ -25,6 +25,15 @@ Linux/macOS:
     python -m pip install --upgrade pip
     pip install -r requirements-dev.txt
 
+## Iniciar no Windows
+
+Com as dependências instaladas no ambiente `.venv` do projeto, execute `iniciar-jarvis.bat` na raiz. A janela do terminal permanece aberta com o servidor; o navegador é aberto quando o endpoint local fica pronto. Fechar o navegador não encerra o servidor. Executar o launcher outra vez abre a interface existente, sem iniciar uma segunda cópia. Se a porta 8000 estiver ocupada por outro serviço, o launcher informa o conflito e não inicia outro processo.
+
+Na interface, **Encerrar Jarvis** pede confirmação antes de desligar o servidor iniciado pelo launcher. Também é possível pressionar `Ctrl+C` no terminal. O launcher usa `.venv\Scripts\python.exe`; se o ambiente não existir, crie-o e instale as dependências:
+
+    py -3 -m venv .venv
+    .venv\Scripts\python.exe -m pip install -r requirements.txt
+
 ## Executar em desenvolvimento
 
 Com o ambiente virtual ativado:
@@ -38,6 +47,8 @@ Acesse http://127.0.0.1:8000. O endpoint de saúde fica em http://127.0.0.1:8000
     pytest
 
 Os testes usam a interface HTTP da aplicação e não dependem de serviços externos.
+
+Os testes automatizados cobrem a detecção de uma instância existente, a proteção contra porta ocupada e o endpoint de encerramento autenticado com CSRF. A integração real com a janela do navegador e o sinal `Ctrl+C` deve ser conferida manualmente no Windows.
 
 ## Estrutura inicial
 
