@@ -20,6 +20,9 @@
         <label for="obsidian_dir">Pasta do Obsidian</label>
         <input id="obsidian_dir" name="obsidian_dir" type="text" value="{{ values.obsidian_dir }}" autocomplete="off" required>
         {% if errors.obsidian_dir %}<p class="auth-error" role="alert">{{ errors.obsidian_dir }}</p>{% endif %}
+        <label for="calendar_keywords">Palavras-chave para destacar eventos</label>
+        <input id="calendar_keywords" name="calendar_keywords" type="text" value="{{ calendar_keywords }}" autocomplete="off" placeholder="ex.: entrevista, aniversário">
+        <small>Separe por vírgula. Prova, prazo, DeMolay e cores vermelha/verde são regras fixas.</small>
         <button type="submit">Salvar configuração</button>
       </form>
     </section>

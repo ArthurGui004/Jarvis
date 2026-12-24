@@ -1,4 +1,4 @@
-"""Application factory and HTTP entry point for Jarvis."""
+﻿"""Application factory and HTTP entry point for Jarvis."""
 
 from pathlib import Path
 import secrets
@@ -14,6 +14,12 @@ from jarvis.conversation import ActionConfirmationService, ConversationService, 
 from jarvis.providers.base import ModelProvider
 from jarvis.providers.gemini import GeminiProvider
 from jarvis.research_service import ResearchService
+from jarvis.calendar_service import CalendarService
+from jarvis.providers.calendar_base import CalendarProvider
+from jarvis.providers.google_calendar import GoogleCalendarProvider
+from jarvis.calendar_service import CalendarService
+from jarvis.providers.calendar_base import CalendarProvider
+from jarvis.providers.google_calendar import GoogleCalendarProvider
 from jarvis.routers import calendar, conversation, projects, research
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -21,7 +27,8 @@ TEMPLATES_DIR = BASE_DIR / "templates"
 STATIC_DIR = BASE_DIR / "static"
 
 
-def create_app(*, data_dir: Path | None = None, session_secret: str | None = None, model_provider: ModelProvider | None = None, action_executor=None, research_provider=None) -> FastAPI:
+def create_app(*, data_dir: Path | None = None, session_secret: str | None = None, model_provider: ModelProvider | None = None, action_executor=None, research_provider=None, calendar_provider: CalendarProvider | None = None) -> FastAPI:
+def create_app(*, data_dir: Path | None = None, session_secret: str | None = None, model_provider: ModelProvider | None = None, action_executor=None, calendar_provider: CalendarProvider | None = None) -> FastAPI:
     """Build the FastAPI application with its local web interface."""
     settings = load_settings(data_dir=data_dir)
     auth_store = AuthStore(settings.config_path)
@@ -38,6 +45,10 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
         research_provider,
         lambda: Path(str(auth_store.config().get("obsidian_dir", settings.data_dir))),
     ) if research_provider else None
+    application.state.calendar_provider = calendar_provider if calendar_provider is not None else GoogleCalendarProvider(settings.data_dir)
+    application.state.calendar_service = CalendarService(application.state.calendar_provider, lambda: auth_store.config().get("calendar_keywords", []))
+    application.state.calendar_provider = calendar_provider if calendar_provider is not None else GoogleCalendarProvider(settings.data_dir)
+    application.state.calendar_service = CalendarService(application.state.calendar_provider, lambda: auth_store.config().get("calendar_keywords", []))
     templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
     application.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
@@ -245,3 +256,4 @@ def _valid_csrf_token(session_token: object, submitted_token: object) -> bool:
 
 
 app = create_app()
+

@@ -1,11 +1,11 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111827">
   <meta name="csrf-token" content="{{ csrf_token }}">
-  <title>{{ title }} · Assistente pessoal</title>
+  <title>{{ title }} Â· Assistente pessoal</title>
   <link rel="stylesheet" href="{{ url_for('static', path='/css/styles.css') }}">
 </head>
 <body>
@@ -19,25 +19,23 @@
         <button type="submit" class="logout-button">Sair</button>
       </form>
     </header>
-    <section id="chat-panel" class="chat-panel" aria-labelledby="welcome-title">
-      <div class="welcome-card">
-        <p class="eyebrow">PRONTO PARA COMEÇAR</p>
-        <h2 id="welcome-title">Como posso ajudar?</h2>
-        <p>A conversa, a pesquisa e as integrações do Jarvis ficarão disponíveis aqui.</p>
-      </div>
-    </section>
-    <section id="pending-action" class="pending-action" aria-live="polite" hidden>
-      <p class="eyebrow">CONFIRMAÇÃO NECESSÁRIA</p>
-      <h2 id="action-description"></h2>
-      <p>Alvo: <code id="action-target"></code></p>
-      <div class="action-buttons">
-        <button id="confirm-action" type="button">Confirmar</button>
-        <button id="cancel-action" type="button">Cancelar</button>
-        <button id="voice-action" type="button" aria-label="Comando de voz">Usar voz</button>
-      </div>
-      <p id="action-status" role="status"></p>
-    </section>
+    <div class="dashboard-layout">
+      <section id="chat-panel" class="chat-panel" aria-labelledby="welcome-title">
+        <div class="welcome-card"><p class="eyebrow">PRONTO PARA COMEÇAR</p><h2 id="welcome-title">Como posso ajudar?</h2><p>A conversa, a pesquisa e as integrações do Jarvis ficarão disponíveis aqui.</p></div>
+      </section>
+      <aside id="calendar-panel" class="calendar-panel" aria-labelledby="calendar-title">
+        <div class="calendar-heading"><div><p class="eyebrow">PRÓXIMOS SETE DIAS</p><h2 id="calendar-title">Google Agenda</h2></div><button id="calendar-retry" type="button" class="calendar-retry">Atualizar</button></div>
+        <p id="calendar-status" role="status" aria-live="polite">Carregando eventos…</p>
+        <p id="calendar-error" class="auth-error" role="alert" {% if not calendar_error %}hidden{% endif %}>{{ calendar_error or "" }}</p>
+        <a id="calendar-connect" href="/api/calendar/oauth/start">Conectar Google Agenda</a>
+        <section aria-labelledby="important-events-title"><h3 id="important-events-title">Importantes</h3><ul id="calendar-important" class="event-list"></ul></section>
+        <section aria-labelledby="other-events-title"><h3 id="other-events-title">Outros eventos</h3><ul id="calendar-secondary" class="event-list"></ul></section>
+      </aside>
+      <section id="pending-action" class="pending-action" aria-live="polite" hidden><p class="eyebrow">CONFIRMAÇÃO NECESSÁRIA</p><h2 id="action-description"></h2><p>Alvo: <code id="action-target"></code></p><div class="action-buttons"><button id="confirm-action" type="button">Confirmar</button><button id="cancel-action" type="button">Cancelar</button><button id="voice-action" type="button">Usar voz</button></div><p id="action-status" role="status"></p></section>
+    </div>
   </main>
+  <script src="{{ url_for('static', path='/js/calendar.js') }}" defer></script>
   <script src="{{ url_for('static', path='/js/app.js') }}" defer></script>
 </body>
 </html>
+

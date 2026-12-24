@@ -7,7 +7,7 @@
 }
 * { box-sizing: border-box; }
 body { min-width: 320px; min-height: 100vh; margin: 0; background: radial-gradient(circle at top, #172554 0, #0b1120 42rem); }
-.app-shell { width: min(100% - 2rem, 900px); margin: 0 auto; padding: 3rem 0; }
+.app-shell { width: min(100% - 2rem, 1200px); margin: 0 auto; padding: 3rem 0; }
 .app-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .app-header h1 { margin: .2rem 0 0; font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -.06em; }
 .eyebrow { margin: 0; color: #93c5fd; font-size: .7rem; font-weight: 700; letter-spacing: .16em; }
@@ -36,3 +36,17 @@ body { min-width: 320px; min-height: 100vh; margin: 0; background: radial-gradie
 .action-buttons button:focus-visible { outline: 3px solid #60a5fa; outline-offset: 3px; }
 .settings-link { color: #bfdbfe; font-size: .9rem; }
 .settings-link:focus-visible, .logout-button:focus-visible { outline: 3px solid #60a5fa; outline-offset: 3px; }
+.dashboard-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(18rem, 23rem); gap: 1rem; align-items: start; }
+.dashboard-layout .chat-panel { margin-top: 2rem; }
+.calendar-panel { margin-top: 2rem; padding: 1.25rem; border: 1px solid #334155; border-radius: 1.25rem; background: #111827e8; }
+.calendar-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.calendar-heading h2 { margin: .35rem 0 0; font-size: 1.2rem; }
+.calendar-panel h3 { margin: 1.25rem 0 .5rem; font-size: .95rem; }
+.calendar-panel a { color: #bfdbfe; }
+.calendar-retry { padding: .5rem .7rem; color: #dbeafe; border: 1px solid #475569; border-radius: .5rem; background: transparent; font: inherit; cursor: pointer; }
+.event-list { display: grid; gap: .55rem; padding: 0; margin: 0; list-style: none; }
+.event-item, .event-empty { display: grid; gap: .25rem; padding: .75rem; border: 1px solid #334155; border-radius: .65rem; background: #0b1120aa; }
+.event-item time, .event-item small, .event-empty { color: #9ca3af; font-size: .8rem; }
+#calendar-important .event-item { border-color: #b45309; background: #451a0366; }
+#calendar-panel [hidden] { display: none; }
+@media (max-width: 760px) { .dashboard-layout { grid-template-columns: 1fr; } .app-header { flex-wrap: wrap; } }
