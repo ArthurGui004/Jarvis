@@ -27,5 +27,12 @@ body { min-width: 320px; min-height: 100vh; margin: 0; background: radial-gradie
 .auth-panel :focus-visible { outline: 3px solid #60a5fa; outline-offset: 3px; }
 .auth-error { padding: .75rem 1rem; color: #fecaca; border: 1px solid #7f1d1d; border-radius: .6rem; background: #450a0a; }
 .logout-button { padding: .55rem .85rem; color: #bfdbfe; border: 1px solid #475569; border-radius: .55rem; background: transparent; font: inherit; cursor: pointer; }
+.pending-action { margin-top: 1.25rem; padding: 1.25rem; border: 1px solid #f59e0b; border-radius: .9rem; background: #451a0344; }
+.pending-action h2 { margin: .6rem 0; font-size: 1.2rem; }
+.pending-action code { overflow-wrap: anywhere; color: #fde68a; }
+.action-buttons { display: flex; gap: .75rem; }
+.action-buttons button { padding: .7rem 1rem; border: 1px solid #64748b; border-radius: .55rem; color: #f8fafc; background: #1e293b; font: inherit; font-weight: 650; cursor: pointer; }
+.action-buttons button:first-child { border-color: #10b981; background: #065f46; }
+.action-buttons button:focus-visible { outline: 3px solid #60a5fa; outline-offset: 3px; }
 .settings-link { color: #bfdbfe; font-size: .9rem; }
 .settings-link:focus-visible, .logout-button:focus-visible { outline: 3px solid #60a5fa; outline-offset: 3px; }
