@@ -1,0 +1,10 @@
+[project]
+name = "jarvis-assistente-local"
+version = "0.1.0"
+description = "Assistente pessoal local para projetos, pesquisa e agenda."
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+pythonpath = ["."]
