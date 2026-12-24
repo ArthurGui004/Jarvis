@@ -3,6 +3,10 @@
 from typing import Protocol
 
 
+class ProviderUnavailableError(RuntimeError):
+    """A model provider could not produce a response."""
+
+
 class ModelProvider(Protocol):
     """Return raw structured JSON for backend validation."""
 

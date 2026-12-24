@@ -3,8 +3,10 @@ from html.parser import HTMLParser
 
 import pytest
 from fastapi.testclient import TestClient
+from google.genai import _api_client
 
 from jarvis.main import create_app
+from jarvis.providers.gemini import GeminiProvider
 from jarvis.providers.fake import FakeModelProvider
 
 class TokenParser(HTMLParser):
@@ -93,6 +95,7 @@ def test_conversation_validates_intent_and_derives_tool_in_backend(tmp_path):
     '{"intent":"open_project","parameters":{"project_name":"Jarvis","command":"rm -rf /"},"reply":"ok"}',
     '{"intent":"open_project","parameters":{},"reply":"ok"}',
     '{"intent":"chat","parameters":{},"reply":"ok","tool":"shell"}',
+    '{"intent":"chat","parameters":{},"reply":"   "}',
     'isto não é JSON',
 ])
 def test_invalid_or_unsupported_model_intent_is_rejected(tmp_path, model_output):
@@ -137,3 +140,59 @@ def test_gemini_provider_without_key_fails_without_network(tmp_path, monkeypatch
 
     assert response.status_code == 503
     assert response.json()["detail"] == "GEMINI_API_KEY não está configurada."
+
+
+def test_gemini_sdk_schema_reaches_stub_transport_and_returns_valid_intent(tmp_path, monkeypatch):
+    model_json = json.dumps({
+        "intent": "open_project",
+        "project_name": "Jarvis",
+        "query": "",
+        "reply": "  Vou abrir o projeto.  ",
+    })
+    captured = {}
+
+    def fake_request(self, http_method, path, request_dict, http_options=None):
+        captured["method"] = http_method
+        captured["path"] = path
+        captured["request"] = request_dict
+        return _api_client.SdkHttpResponse(
+            headers={"content-type": "application/json"},
+            body=json.dumps({
+                "candidates": [{
+                    "content": {"parts": [{"text": model_json}], "role": "model"},
+                    "finishReason": "STOP",
+                }],
+            }),
+        )
+
+    monkeypatch.setattr(_api_client.BaseApiClient, "request", fake_request)
+    client = ready_client(tmp_path, GeminiProvider(api_key="test-only-key"))
+
+    response = post_message(client)
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "intent": "open_project",
+        "parameters": {"project_name": "Jarvis"},
+        "reply": "Vou abrir o projeto.",
+        "tool": "projects.open_project",
+    }
+    assert captured["method"] == "post"
+    assert "generateContent" in captured["path"]
+    serialized_request = json.dumps(captured["request"], default=str)
+    assert "responseSchema" in serialized_request or "response_schema" in serialized_request
+    assert "project_name" in serialized_request and "query" in serialized_request
+    assert "additionalProperties" not in serialized_request
+
+
+def test_unexpected_provider_exception_becomes_controlled_503(tmp_path):
+    class BrokenProvider:
+        async def generate_intent(self, message):
+            raise RuntimeError("provider internals")
+
+    client = ready_client(tmp_path, BrokenProvider())
+
+    response = post_message(client, "oi")
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "O provedor configurado não conseguiu responder."

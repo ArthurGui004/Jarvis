@@ -3,7 +3,7 @@
 from fastapi import APIRouter, HTTPException, Request
 
 from jarvis.conversation import ConversationRequest, ConversationService, InvalidModelIntentError
-from jarvis.providers.gemini import ProviderUnavailableError
+from jarvis.providers.base import ProviderUnavailableError
 
 router = APIRouter(prefix="/api/conversation", tags=["conversation"])
 

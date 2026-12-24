@@ -2,9 +2,9 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
-from jarvis.providers.base import ModelProvider
+from jarvis.providers.base import ModelProvider, ProviderUnavailableError
 
 ALLOWED_TOOLS = {
     "open_project": "projects.open_project",
@@ -29,11 +29,19 @@ class ConversationRequest(BaseModel):
 class ModelIntent(BaseModel):
     """Strict shape returned by the model; tools are not model-controlled."""
 
-    model_config = ConfigDict(extra="forbid", strict=True)
+    model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
 
     intent: Literal["chat", "open_project", "research", "calendar", "unsupported"]
     parameters: dict[str, str]
     reply: str = Field(min_length=1, max_length=2000)
+
+    @field_validator("reply")
+    @classmethod
+    def clean_reply(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("A resposta não pode ficar vazia.")
+        return cleaned
 
     @model_validator(mode="after")
     def validate_parameters(self):
@@ -56,7 +64,12 @@ class ConversationService:
         self.provider = provider
 
     async def respond(self, message: str) -> dict[str, object]:
-        raw_response = await self.provider.generate_intent(message)
+        try:
+            raw_response = await self.provider.generate_intent(message)
+        except ProviderUnavailableError:
+            raise
+        except Exception as exc:
+            raise ProviderUnavailableError("O provedor configurado não conseguiu responder.") from exc
         try:
             intent = ModelIntent.model_validate_json(raw_response)
         except (ValidationError, ValueError, TypeError) as exc:
