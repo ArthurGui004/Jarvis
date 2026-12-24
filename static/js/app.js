@@ -186,6 +186,22 @@ document.querySelector('#voice-input')?.addEventListener('click', () => startRec
 document.querySelector('#retry-message')?.addEventListener('click', () => {
   if (lastFailedMessage) void submitMessage(lastFailedMessage);
 });
+document.querySelector('#shutdown-app')?.addEventListener('click', async () => {
+  const status = document.querySelector('#shutdown-status');
+  if (!window.confirm('Encerrar o servidor Jarvis? Isso desconectará esta interface.')) return;
+  status.textContent = 'Encerrando o servidor…';
+  try {
+    const response = await fetch('/api/shutdown', {
+      method: 'POST',
+      headers: { 'x-csrf-token': csrf },
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || 'Não foi possível encerrar o servidor.');
+    status.textContent = 'Servidor encerrado. Você pode fechar esta aba.';
+  } catch (error) {
+    status.textContent = error.message || 'Não foi possível encerrar o servidor. Use Ctrl+C no terminal.';
+  }
+});
 messageForm?.addEventListener('submit', (event) => {
   event.preventDefault();
   void submitMessage(messageInput?.value || '');

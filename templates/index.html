@@ -14,11 +14,13 @@
       <div><p class="eyebrow">ASSISTENTE PESSOAL LOCAL</p><h1>Jarvis</h1></div>
       <span class="connection-status"><span class="status-dot"></span> Local</span>
       <a class="settings-link" href="/configure">Configurar pastas</a>
+      {% if shutdown_available %}<button id="shutdown-app" type="button" class="logout-button">Encerrar Jarvis</button>{% endif %}
       <form method="post" action="/logout">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button type="submit" class="logout-button">Sair</button>
       </form>
     </header>
+    <p id="shutdown-status" class="voice-status" role="status" aria-live="polite"></p>
     <div class="dashboard-layout">
       <section id="chat-panel" class="chat-panel" aria-labelledby="welcome-title">
         <div class="welcome-card"><p class="eyebrow">PRONTO PARA COMEÇAR</p><h2 id="welcome-title">Como posso ajudar?</h2><p>A conversa, a pesquisa e as integrações do Jarvis ficarão disponíveis aqui.</p></div>
