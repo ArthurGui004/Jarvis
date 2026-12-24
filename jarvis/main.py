@@ -10,14 +10,17 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from jarvis.auth import AuthStore, REQUIRED_CONFIG_FIELDS, load_settings
-from jarvis.routers import calendar, projects, research
+from jarvis.conversation import ConversationService
+from jarvis.providers.base import ModelProvider
+from jarvis.providers.gemini import GeminiProvider
+from jarvis.routers import calendar, conversation, projects, research
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 TEMPLATES_DIR = BASE_DIR / "templates"
 STATIC_DIR = BASE_DIR / "static"
 
 
-def create_app(*, data_dir: Path | None = None, session_secret: str | None = None) -> FastAPI:
+def create_app(*, data_dir: Path | None = None, session_secret: str | None = None, model_provider: ModelProvider | None = None) -> FastAPI:
     """Build the FastAPI application with its local web interface."""
     settings = load_settings(data_dir=data_dir)
     auth_store = AuthStore(settings.config_path)
@@ -27,12 +30,14 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
         version="0.1.0",
     )
     application.state.auth_store = auth_store
+    application.state.conversation_service = ConversationService(model_provider if model_provider is not None else GeminiProvider())
     templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
     application.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
     application.include_router(projects.router)
     application.include_router(research.router)
     application.include_router(calendar.router)
+    application.include_router(conversation.router)
 
     @application.middleware("http")
     async def protect_local_requests(request: Request, call_next):
@@ -105,7 +110,7 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
         if auth_store.has_password():
             return RedirectResponse("/login", status_code=303)
         form = request.state.form_data
-        if form.get("csrf_token") != request.session.get("csrf_token"):
+        if not _valid_csrf_token(request.session.get("csrf_token"), form.get("csrf_token")):
             return JSONResponse({"detail": "Token CSRF inválido."}, status_code=403)
         password = str(form.get("password", ""))
         if len(password) < 12:
@@ -135,7 +140,7 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
     @application.post("/login", name="login_password")
     async def login_password(request: Request):
         form = request.state.form_data
-        if form.get("csrf_token") != request.session.get("csrf_token"):
+        if not _valid_csrf_token(request.session.get("csrf_token"), form.get("csrf_token")):
             return JSONResponse({"detail": "Token CSRF inválido."}, status_code=403)
         if not auth_store.verify_password(str(form.get("password", ""))):
             return templates.TemplateResponse(
@@ -168,7 +173,7 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
     @application.post("/configure", name="save_configuration")
     async def save_configuration(request: Request):
         form = request.state.form_data
-        if form.get("csrf_token") != request.session.get("csrf_token"):
+        if not _valid_csrf_token(request.session.get("csrf_token"), form.get("csrf_token")):
             return JSONResponse({"detail": "Token CSRF inválido."}, status_code=403)
         if not request.session.get("authenticated"):
             return RedirectResponse("/login", status_code=303)
@@ -187,7 +192,7 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
     @application.post("/logout", name="logout")
     async def logout(request: Request):
         form = request.state.form_data
-        if form.get("csrf_token") != request.session.get("csrf_token"):
+        if not _valid_csrf_token(request.session.get("csrf_token"), form.get("csrf_token")):
             return JSONResponse({"detail": "Token CSRF inválido."}, status_code=403)
         if not request.session.get("authenticated"):
             return RedirectResponse("/login", status_code=303)
