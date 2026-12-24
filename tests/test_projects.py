@@ -1,4 +1,4 @@
-﻿from pathlib import Path
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 
@@ -104,4 +104,3 @@ def test_missing_editor_returns_clear_error_on_confirmation(tmp_path):
     response = post(client, "/api/conversation/confirmation", {"action_id": action["id"], "decision": "confirm"})
     assert response.status_code == 503
     assert "VS Code ou Antigravity" in response.json()["detail"]
-
