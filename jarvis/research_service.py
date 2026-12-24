@@ -3,19 +3,21 @@
 import re
 from datetime import datetime
 from pathlib import Path
+from collections.abc import Callable
 
 from jarvis.providers.research_base import ResearchProvider, ResearchResult
 
 
 class ResearchService:
-    def __init__(self, provider: ResearchProvider, obsidian_dir: Path):
+    def __init__(self, provider: ResearchProvider, obsidian_dir: Path | Callable[[], Path]):
         self.provider = provider
-        self.obsidian_dir = obsidian_dir.resolve()
+        self._obsidian_dir = obsidian_dir
 
     async def research_and_save(self, topic: str) -> dict[str, object]:
         result = await self.provider.research(topic)
         markdown = format_research_markdown(topic, result)
-        folder = self.obsidian_dir / "99 - Jarvis" / "Pesquisas"
+        configured_dir = self._obsidian_dir() if callable(self._obsidian_dir) else self._obsidian_dir
+        folder = configured_dir.resolve() / "99 - Jarvis" / "Pesquisas"
         folder.mkdir(parents=True, exist_ok=True)
         base = safe_filename(topic)
         path = folder / f"{base}.md"

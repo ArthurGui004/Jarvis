@@ -34,7 +34,10 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
     application.state.conversation_service = ConversationService(model_provider if model_provider is not None else GeminiProvider())
     application.state.action_confirmation_service = ActionConfirmationService(action_executor or NoopActionExecutor())
     application.state.research_provider = research_provider
-    application.state.research_service = ResearchService(research_provider, Path(str(auth_store.config().get("obsidian_dir", settings.data_dir)))) if research_provider else None
+    application.state.research_service = ResearchService(
+        research_provider,
+        lambda: Path(str(auth_store.config().get("obsidian_dir", settings.data_dir))),
+    ) if research_provider else None
     templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
     application.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 

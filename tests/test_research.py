@@ -39,7 +39,6 @@ def ready_client(tmp_path, provider):
     parser = TokenParser()
     parser.feed(page.text)
     client.post("/configure", data={"projects_dir": str(projects), "obsidian_dir": str(obsidian), "csrf_token": parser.token}, follow_redirects=False)
-    client.app.state.research_service.obsidian_dir = obsidian.resolve()
     return client
 
 
@@ -72,3 +71,19 @@ def test_research_http_formats_sources_and_saves_to_obsidian_without_overwrite(t
 def test_research_rejects_missing_csrf(tmp_path):
     client = ready_client(tmp_path, FakeResearchProvider())
     assert client.post("/api/research", json={"topic": "Tema"}).status_code == 403
+
+
+def test_research_uses_vault_updated_through_configuration(tmp_path):
+    client = ready_client(tmp_path, FakeResearchProvider())
+    new_vault = tmp_path / "vault-novo"
+    new_vault.mkdir()
+    page = client.get("/configure")
+    parser = TokenParser()
+    parser.feed(page.text)
+    projects = tmp_path / "projects"
+    response = client.post("/configure", data={"projects_dir": str(projects), "obsidian_dir": str(new_vault), "csrf_token": parser.token}, follow_redirects=False)
+    assert response.status_code == 303
+    result = post_research(client, "Tema atualizado")
+    assert result.status_code == 200
+    assert (new_vault / "99 - Jarvis" / "Pesquisas" / "Tema-atualizado.md").exists()
+    assert not (tmp_path / "vault" / "99 - Jarvis" / "Pesquisas" / "Tema-atualizado.md").exists()
