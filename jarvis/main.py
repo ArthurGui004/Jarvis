@@ -1,4 +1,4 @@
-﻿"""Application factory and HTTP entry point for Jarvis."""
+"""Application factory and HTTP entry point for Jarvis."""
 
 from pathlib import Path
 import secrets
@@ -262,4 +262,3 @@ def _valid_csrf_token(session_token: object, submitted_token: object) -> bool:
 
 
 app = create_app()
-
