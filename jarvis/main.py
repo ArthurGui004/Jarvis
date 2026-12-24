@@ -8,15 +8,11 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.middleware.sessions import SessionMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-
 from jarvis.auth import AuthStore, REQUIRED_CONFIG_FIELDS, load_settings
 from jarvis.conversation import ActionConfirmationService, ConversationService, NoopActionExecutor
 from jarvis.providers.base import ModelProvider
 from jarvis.providers.gemini import GeminiProvider
 from jarvis.research_service import ResearchService
-from jarvis.calendar_service import CalendarService
-from jarvis.providers.calendar_base import CalendarProvider
-from jarvis.providers.google_calendar import GoogleCalendarProvider
 from jarvis.calendar_service import CalendarService
 from jarvis.providers.calendar_base import CalendarProvider
 from jarvis.providers.google_calendar import GoogleCalendarProvider
@@ -28,7 +24,6 @@ STATIC_DIR = BASE_DIR / "static"
 
 
 def create_app(*, data_dir: Path | None = None, session_secret: str | None = None, model_provider: ModelProvider | None = None, action_executor=None, research_provider=None, calendar_provider: CalendarProvider | None = None) -> FastAPI:
-def create_app(*, data_dir: Path | None = None, session_secret: str | None = None, model_provider: ModelProvider | None = None, action_executor=None, calendar_provider: CalendarProvider | None = None) -> FastAPI:
     """Build the FastAPI application with its local web interface."""
     settings = load_settings(data_dir=data_dir)
     auth_store = AuthStore(settings.config_path)
@@ -47,8 +42,7 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
     ) if research_provider else None
     application.state.calendar_provider = calendar_provider if calendar_provider is not None else GoogleCalendarProvider(settings.data_dir)
     application.state.calendar_service = CalendarService(application.state.calendar_provider, lambda: auth_store.config().get("calendar_keywords", []))
-    application.state.calendar_provider = calendar_provider if calendar_provider is not None else GoogleCalendarProvider(settings.data_dir)
-    application.state.calendar_service = CalendarService(application.state.calendar_provider, lambda: auth_store.config().get("calendar_keywords", []))
+
     templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
     application.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
@@ -62,7 +56,7 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
         """Reject cross-site writes and requests from non-local origins."""
         host = request.headers.get("host", "").split(":", 1)[0].strip("[]").lower()
         if host not in {"127.0.0.1", "localhost", "::1"}:
-            return JSONResponse({"detail": "Origem não permitida."}, status_code=403)
+            return JSONResponse({"detail": "Origem nÃ£o permitida."}, status_code=403)
 
         origin = request.headers.get("origin")
         if origin:
@@ -71,22 +65,22 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
             parsed_origin = urlsplit(origin)
             request_host = request.headers.get("host", "").lower()
             if parsed_origin.hostname not in {"127.0.0.1", "localhost", "::1"} or parsed_origin.netloc.lower() != request_host:
-                return JSONResponse({"detail": "Origem não permitida."}, status_code=403)
+                return JSONResponse({"detail": "Origem nÃ£o permitida."}, status_code=403)
 
         cross_site = request.headers.get("sec-fetch-site", "").lower() in {"cross-site", "same-site"}
         oauth_callback_navigation = request.method == "GET" and request.url.path == "/api/calendar/oauth/callback"
         if cross_site and not oauth_callback_navigation:
-            return JSONResponse({"detail": "Origem não permitida."}, status_code=403)
+            return JSONResponse({"detail": "Origem nÃ£o permitida."}, status_code=403)
 
         if request.method not in {"GET", "HEAD", "OPTIONS"} and request.url.path in {"/setup", "/login", "/configure", "/logout"}:
             form = await request.form()
             request.state.form_data = form
             if not _valid_csrf_token(request.session.get("csrf_token"), form.get("csrf_token")):
-                return JSONResponse({"detail": "Token CSRF inválido."}, status_code=403)
+                return JSONResponse({"detail": "Token CSRF invÃ¡lido."}, status_code=403)
         elif request.method not in {"GET", "HEAD", "OPTIONS"}:
             token = request.headers.get("x-csrf-token")
             if not token or token != request.session.get("csrf_token"):
-                return JSONResponse({"detail": "Token CSRF inválido."}, status_code=403)
+                return JSONResponse({"detail": "Token CSRF invÃ¡lido."}, status_code=403)
         return await call_next(request)
 
     @application.middleware("http")
@@ -131,7 +125,7 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
             return RedirectResponse("/login", status_code=303)
         form = request.state.form_data
         if not _valid_csrf_token(request.session.get("csrf_token"), form.get("csrf_token")):
-            return JSONResponse({"detail": "Token CSRF inválido."}, status_code=403)
+            return JSONResponse({"detail": "Token CSRF invÃ¡lido."}, status_code=403)
         password = str(form.get("password", ""))
         if len(password) < 12:
             return templates.TemplateResponse(
@@ -161,7 +155,7 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
     async def login_password(request: Request):
         form = request.state.form_data
         if not _valid_csrf_token(request.session.get("csrf_token"), form.get("csrf_token")):
-            return JSONResponse({"detail": "Token CSRF inválido."}, status_code=403)
+            return JSONResponse({"detail": "Token CSRF invÃ¡lido."}, status_code=403)
         if not auth_store.verify_password(str(form.get("password", ""))):
             return templates.TemplateResponse(
                 request=request,
@@ -183,7 +177,7 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
             request=request,
             name="configure.html",
             context={
-                "title": "Configuração local",
+                "title": "ConfiguraÃ§Ã£o local",
                 "csrf_token": request.session["csrf_token"],
                 "values": {field: str(config.get(field, "")) for field in REQUIRED_CONFIG_FIELDS},
                 "errors": {},
@@ -194,7 +188,7 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
     async def save_configuration(request: Request):
         form = request.state.form_data
         if not _valid_csrf_token(request.session.get("csrf_token"), form.get("csrf_token")):
-            return JSONResponse({"detail": "Token CSRF inválido."}, status_code=403)
+            return JSONResponse({"detail": "Token CSRF invÃ¡lido."}, status_code=403)
         if not request.session.get("authenticated"):
             return RedirectResponse("/login", status_code=303)
         values = {field: str(form.get(field, "")) for field in REQUIRED_CONFIG_FIELDS}
@@ -203,7 +197,7 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
             return templates.TemplateResponse(
                 request=request,
                 name="configure.html",
-                context={"title": "Configuração local", "csrf_token": request.session["csrf_token"], "values": values, "errors": errors},
+                context={"title": "ConfiguraÃ§Ã£o local", "csrf_token": request.session["csrf_token"], "values": values, "errors": errors},
                 status_code=400,
             )
         auth_store.save_config(values)
@@ -217,7 +211,7 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
     async def logout(request: Request):
         form = request.state.form_data
         if not _valid_csrf_token(request.session.get("csrf_token"), form.get("csrf_token")):
-            return JSONResponse({"detail": "Token CSRF inválido."}, status_code=403)
+            return JSONResponse({"detail": "Token CSRF invÃ¡lido."}, status_code=403)
         if not request.session.get("authenticated"):
             return RedirectResponse("/login", status_code=303)
         request.session.clear()
