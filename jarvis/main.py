@@ -1,6 +1,7 @@
 """Application factory and HTTP entry point for Jarvis."""
 
 from pathlib import Path
+import secrets
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, RedirectResponse
@@ -52,7 +53,12 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
         if request.headers.get("sec-fetch-site", "").lower() in {"cross-site", "same-site"}:
             return JSONResponse({"detail": "Origem não permitida."}, status_code=403)
 
-        if request.method not in {"GET", "HEAD", "OPTIONS"} and request.url.path not in {"/setup", "/login", "/configure", "/logout"}:
+        if request.method not in {"GET", "HEAD", "OPTIONS"} and request.url.path in {"/setup", "/login", "/configure", "/logout"}:
+            form = await request.form()
+            request.state.form_data = form
+            if not _valid_csrf_token(request.session.get("csrf_token"), form.get("csrf_token")):
+                return JSONResponse({"detail": "Token CSRF inválido."}, status_code=403)
+        elif request.method not in {"GET", "HEAD", "OPTIONS"}:
             token = request.headers.get("x-csrf-token")
             if not token or token != request.session.get("csrf_token"):
                 return JSONResponse({"detail": "Token CSRF inválido."}, status_code=403)
@@ -60,6 +66,8 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
 
     @application.middleware("http")
     async def require_local_login(request: Request, call_next):
+        if request.method not in {"GET", "HEAD", "OPTIONS"} and request.url.path in {"/configure", "/logout"}:
+            return await call_next(request)
         if request.url.path.startswith("/static/") or request.url.path in {"/health", "/setup", "/login"}:
             return await call_next(request)
         if not auth_store.has_password():
@@ -96,7 +104,7 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
     async def setup_password(request: Request):
         if auth_store.has_password():
             return RedirectResponse("/login", status_code=303)
-        form = await request.form()
+        form = request.state.form_data
         if form.get("csrf_token") != request.session.get("csrf_token"):
             return JSONResponse({"detail": "Token CSRF inválido."}, status_code=403)
         password = str(form.get("password", ""))
@@ -126,7 +134,7 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
 
     @application.post("/login", name="login_password")
     async def login_password(request: Request):
-        form = await request.form()
+        form = request.state.form_data
         if form.get("csrf_token") != request.session.get("csrf_token"):
             return JSONResponse({"detail": "Token CSRF inválido."}, status_code=403)
         if not auth_store.verify_password(str(form.get("password", ""))):
@@ -159,9 +167,11 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
 
     @application.post("/configure", name="save_configuration")
     async def save_configuration(request: Request):
-        form = await request.form()
+        form = request.state.form_data
         if form.get("csrf_token") != request.session.get("csrf_token"):
             return JSONResponse({"detail": "Token CSRF inválido."}, status_code=403)
+        if not request.session.get("authenticated"):
+            return RedirectResponse("/login", status_code=303)
         values = {field: str(form.get(field, "")) for field in REQUIRED_CONFIG_FIELDS}
         errors = auth_store.config_errors(values)
         if errors:
@@ -176,9 +186,11 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
 
     @application.post("/logout", name="logout")
     async def logout(request: Request):
-        form = await request.form()
+        form = request.state.form_data
         if form.get("csrf_token") != request.session.get("csrf_token"):
             return JSONResponse({"detail": "Token CSRF inválido."}, status_code=403)
+        if not request.session.get("authenticated"):
+            return RedirectResponse("/login", status_code=303)
         request.session.clear()
         return RedirectResponse("/login", status_code=303)
 
@@ -207,6 +219,17 @@ def _refresh_authenticated_session(request: Request) -> None:
     request.session.clear()
     request.session["authenticated"] = True
     request.session["csrf_token"] = secrets.token_urlsafe(32)
+
+
+def _valid_csrf_token(session_token: object, submitted_token: object) -> bool:
+    """Require non-empty string tokens and compare them in constant time."""
+    return (
+        isinstance(session_token, str)
+        and bool(session_token)
+        and isinstance(submitted_token, str)
+        and bool(submitted_token)
+        and secrets.compare_digest(session_token, submitted_token)
+    )
 
 
 app = create_app()

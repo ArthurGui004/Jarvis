@@ -160,7 +160,7 @@ def test_login_setup_guard_logout_and_process_restart(tmp_path):
     configure(client, projects, obsidian)
     old_csrf = csrf_from(client.get("/"))
 
-    reset = client.post("/setup", data={"password": "outra-senha-proibida"}, follow_redirects=False)
+    reset = client.post("/setup", data={"password": "outra-senha-proibida", "csrf_token": old_csrf}, follow_redirects=False)
     assert reset.status_code == 303
     assert client.app.state.auth_store.verify_password("senha-local-segura-2026")
     assert not client.app.state.auth_store.verify_password("outra-senha-proibida")
@@ -177,6 +177,32 @@ def test_login_setup_guard_logout_and_process_restart(tmp_path):
 
     restarted = local_client(create_app(data_dir=data_dir))
     assert restarted.get("/", follow_redirects=False).headers["location"] == "/login"
+
+
+def test_form_posts_without_session_csrf_are_rejected(tmp_path):
+    fresh_dir = tmp_path / "fresh"
+    fresh = local_client(create_app(data_dir=fresh_dir))
+    setup = fresh.post("/setup", data={"password": "senha-local-segura-2026"}, follow_redirects=False)
+    assert setup.status_code == 403
+    assert not fresh.app.state.auth_store.auth_path.exists()
+
+    existing_dir = tmp_path / "existing"
+    existing = local_client(create_app(data_dir=existing_dir))
+    create_password(existing)
+    store = existing.app.state.auth_store
+    no_cookie = local_client(create_app(data_dir=existing_dir))
+    for password in ("senha-errada", "senha-local-segura-2026"):
+        response = no_cookie.post("/login", data={"password": password}, follow_redirects=False)
+        assert response.status_code == 403
+    assert not no_cookie.cookies
+
+    projects = tmp_path / "projects-no-csrf"
+    obsidian = tmp_path / "obsidian-no-csrf"
+    projects.mkdir()
+    obsidian.mkdir()
+    assert no_cookie.post("/configure", data={"projects_dir": str(projects), "obsidian_dir": str(obsidian)}, follow_redirects=False).status_code == 403
+    assert no_cookie.post("/logout", follow_redirects=False).status_code == 403
+    assert store.has_password()
 
 
 def test_local_secrets_and_config_are_ignored_by_git():
