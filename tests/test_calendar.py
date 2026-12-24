@@ -4,6 +4,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+import pytest
 from fastapi.testclient import TestClient
 
 from jarvis.main import create_app
@@ -33,6 +34,7 @@ class FakeCalendarProvider:
         self.calls = []
         self.fail_next = False
         self.exchange_calls = []
+        self.fail_exchange = False
 
     def authorization_url(self, redirect_uri, state):
         from urllib.parse import urlencode
@@ -42,6 +44,8 @@ class FakeCalendarProvider:
 
     async def exchange_code(self, code, redirect_uri):
         self.exchange_calls.append((code, redirect_uri))
+        if self.fail_exchange:
+            raise CalendarIntegrationError("Falha simulada ao conectar ao Google Agenda.")
 
     async def list_events(self, time_min, time_max):
         self.calls.append(("list", time_min, time_max))
@@ -117,6 +121,17 @@ def test_events_use_seven_day_window_classify_and_render_both_groups(tmp_path):
     assert config["calendar_keywords"] == ["entrevista", "aniversário"]
 
 
+def test_fixed_keywords_match_words_without_substring_false_positives(tmp_path):
+    provider = FakeCalendarProvider([
+        {"id": "false-positive", "summary": "Aprovação final", "start": {"date": "2026-12-25"}},
+        {"id": "accented", "summary": "PRAZO para entrega", "start": {"date": "2026-12-26"}},
+    ])
+    client = make_ready_client(tmp_path, provider)
+    data = client.get("/api/calendar/events").json()
+    assert [event["id"] for event in data["important"]] == ["accented"]
+    assert [event["id"] for event in data["secondary"]] == ["false-positive"]
+
+
 def test_oauth_flow_is_simulated_and_uses_read_only_scope(tmp_path):
     provider = FakeCalendarProvider()
     client = make_ready_client(tmp_path, provider)
@@ -125,11 +140,46 @@ def test_oauth_flow_is_simulated_and_uses_read_only_scope(tmp_path):
     query = parse_qs(urlsplit(start.headers["location"]).query)
     assert query["scope"] == [CALENDAR_READONLY_SCOPE]
     state = query["state"][0]
-    callback = client.get("/api/calendar/oauth/callback", params={"code": "fake-code", "state": state}, follow_redirects=False)
+    cookie = client.cookies.get("jarvis_session")
+    assert "samesite=lax" in start.headers["set-cookie"].lower()
+    callback = client.get("/api/calendar/oauth/callback", params={"code": "fake-code", "state": state}, headers={"sec-fetch-site": "cross-site", "sec-fetch-mode": "navigate", "sec-fetch-dest": "document", "cookie": f"jarvis_session={cookie}"}, follow_redirects=False)
     assert callback.status_code == 303
     assert len(provider.exchange_calls) == 1
     assert provider.exchange_calls[0][0] == "fake-code"
     assert not any(call[0] in {"insert", "update", "delete"} for call in provider.calls)
+
+
+@pytest.mark.parametrize("state", ["wrong", "", "á"])
+def test_oauth_callback_rejects_invalid_or_non_ascii_state_without_500(tmp_path, state):
+    client = make_ready_client(tmp_path, FakeCalendarProvider())
+    start = client.get("/api/calendar/oauth/start", follow_redirects=False)
+    response = client.get("/api/calendar/oauth/callback", params={"code": "fake-code", "state": state}, headers={"sec-fetch-site": "cross-site"}, follow_redirects=False)
+    assert response.status_code == 403
+
+
+def test_oauth_callback_displays_cancel_and_exchange_errors(tmp_path):
+    provider = FakeCalendarProvider()
+    client = make_ready_client(tmp_path, provider)
+    start = client.get("/api/calendar/oauth/start", follow_redirects=False)
+    cancelled = client.get("/api/calendar/oauth/callback", params={"error": "access_denied"}, headers={"sec-fetch-site": "cross-site"}, follow_redirects=False)
+    assert cancelled.status_code == 303
+    assert "cancelada" in client.get("/").text
+
+    start = client.get("/api/calendar/oauth/start", follow_redirects=False)
+    query = parse_qs(urlsplit(start.headers["location"]).query)
+    provider.fail_exchange = True
+    failed = client.get("/api/calendar/oauth/callback", params={"code": "fake-code", "state": query["state"][0]}, headers={"sec-fetch-site": "cross-site"}, follow_redirects=False)
+    assert failed.status_code == 303
+    assert "Falha simulada ao conectar" in client.get("/").text
+
+
+def test_configure_post_without_keywords_preserves_existing_list(tmp_path):
+    client = make_ready_client(tmp_path, FakeCalendarProvider())
+    before = client.app.state.auth_store.config()["calendar_keywords"]
+    page = client.get("/configure")
+    response = client.post("/configure", data={"projects_dir": str(tmp_path / "projects"), "obsidian_dir": str(tmp_path / "obsidian"), "csrf_token": csrf_token(page.text)}, follow_redirects=False)
+    assert response.status_code == 303
+    assert client.app.state.auth_store.config()["calendar_keywords"] == before
 
 
 def test_calendar_failure_returns_retryable_error_and_refresh_recovers(tmp_path):

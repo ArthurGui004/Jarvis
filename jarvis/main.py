@@ -73,7 +73,9 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
             if parsed_origin.hostname not in {"127.0.0.1", "localhost", "::1"} or parsed_origin.netloc.lower() != request_host:
                 return JSONResponse({"detail": "Origem não permitida."}, status_code=403)
 
-        if request.headers.get("sec-fetch-site", "").lower() in {"cross-site", "same-site"}:
+        cross_site = request.headers.get("sec-fetch-site", "").lower() in {"cross-site", "same-site"}
+        oauth_callback_navigation = request.method == "GET" and request.url.path == "/api/calendar/oauth/callback"
+        if cross_site and not oauth_callback_navigation:
             return JSONResponse({"detail": "Origem não permitida."}, status_code=403)
 
         if request.method not in {"GET", "HEAD", "OPTIONS"} and request.url.path in {"/setup", "/login", "/configure", "/logout"}:
@@ -106,7 +108,7 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
         SessionMiddleware,
         secret_key=session_secret or settings.session_secret,
         session_cookie="jarvis_session",
-        same_site="strict",
+        same_site="lax",
         https_only=False,
     )
 
@@ -205,6 +207,10 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
                 status_code=400,
             )
         auth_store.save_config(values)
+        if "calendar_keywords" in form:
+            auth_store.save_calendar_keywords(
+                [part.strip() for part in str(form.get("calendar_keywords", "")).replace("\n", ",").split(",") if part.strip()]
+            )
         return RedirectResponse("/", status_code=303)
 
     @application.post("/logout", name="logout")
@@ -226,7 +232,7 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
         return templates.TemplateResponse(
             request=request,
             name="index.html",
-            context={"title": "Jarvis", "csrf_token": request.session["csrf_token"]},
+            context={"title": "Jarvis", "csrf_token": request.session["csrf_token"], "calendar_error": request.session.get("calendar_error")},
         )
 
     @application.get("/health", name="health")

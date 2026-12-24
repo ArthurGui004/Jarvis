@@ -33,7 +33,7 @@ async def oauth_callback(request: Request, code: str = "", state: str = "", erro
     if error:
         request.session["calendar_error"] = "A conexão com o Google Agenda foi cancelada."
         return RedirectResponse("/", status_code=303)
-    if not isinstance(expected_state, str) or not expected_state or not state or not secrets.compare_digest(expected_state, state):
+    if not isinstance(expected_state, str) or not expected_state or not state or not secrets.compare_digest(expected_state.encode("utf-8"), state.encode("utf-8")):
         raise HTTPException(status_code=403, detail="Estado OAuth inválido.")
     if not code:
         request.session["calendar_error"] = "O Google não retornou o código de autorização."

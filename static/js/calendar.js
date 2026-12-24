@@ -32,7 +32,6 @@ function renderEventList(target, events) {
 
 async function refreshCalendar(manual = false) {
   panelStatus.textContent = "Carregando eventos…";
-  panelError.hidden = true;
   try {
     const response = await fetch(manual ? "/api/calendar/refresh" : "/api/calendar/events", {
       method: manual ? "POST" : "GET",
@@ -44,6 +43,7 @@ async function refreshCalendar(manual = false) {
     renderEventList(document.querySelector("#calendar-important"), data.important || []);
     renderEventList(document.querySelector("#calendar-secondary"), data.secondary || []);
     panelStatus.textContent = `${data.important.length} importante(s) · ${data.secondary.length} outro(s)`;
+    panelError.hidden = true;
     connectLink.hidden = true;
   } catch (error) {
     panelStatus.textContent = "Agenda indisponível.";

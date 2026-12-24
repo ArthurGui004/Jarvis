@@ -1,6 +1,8 @@
 """Seven-day calendar query and deterministic importance classification."""
 
 from datetime import datetime, timedelta, timezone
+import re
+import unicodedata
 
 from jarvis.providers.calendar_base import CalendarProvider
 
@@ -19,16 +21,16 @@ class CalendarService:
         raw_events = await self.provider.list_events(_rfc3339(start), _rfc3339(end))
         important = []
         secondary = []
-        keywords = tuple(word.casefold() for word in self.keyword_loader() if word.strip())
+        keywords = tuple(_normalize_text(word) for word in self.keyword_loader() if word.strip())
         for event in raw_events:
             item = _normalize_event(event)
-            title_and_description = f"{item['summary']} {item['description']}".casefold()
+            title_and_description = _normalize_text(f"{item['summary']} {item['description']}")
             reasons = []
-            if any(keyword in title_and_description for keyword in FIXED_KEYWORDS):
+            if any(_contains_keyword(title_and_description, _normalize_text(keyword)) for keyword in FIXED_KEYWORDS):
                 reasons.append("regra fixa")
             if str(item.get("color_id", "")) in IMPORTANT_COLOR_IDS:
                 reasons.append("evento vermelho ou verde")
-            if any(keyword in title_and_description for keyword in keywords):
+            if any(_contains_keyword(title_and_description, keyword) for keyword in keywords):
                 reasons.append("palavra-chave personalizada")
             item["importance_reasons"] = reasons
             (important if reasons else secondary).append(item)
@@ -50,3 +52,12 @@ def _normalize_event(event: dict[str, object]) -> dict[str, object]:
 
 def _rfc3339(value: datetime) -> str:
     return value.isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def _normalize_text(value: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", value.casefold())
+    return "".join(char for char in decomposed if not unicodedata.combining(char))
+
+
+def _contains_keyword(text: str, keyword: str) -> bool:
+    return bool(re.search(rf"(?<!\w){re.escape(keyword)}(?!\w)", text, flags=re.UNICODE))
