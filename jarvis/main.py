@@ -195,6 +195,9 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
                 "csrf_token": request.session["csrf_token"],
                 "values": {field: str(config.get(field, "")) for field in REQUIRED_CONFIG_FIELDS},
                 "calendar_keywords": ", ".join(config.get("calendar_keywords", [])),
+                "google_client_id": getattr(application.state.calendar_provider, "client_id", ""),
+                "google_credentials_configured": bool(getattr(application.state.calendar_provider, "client_id", "") and getattr(application.state.calendar_provider, "client_secret", "")),
+                "oauth_error": "",
                 "errors": {},
             },
         )
@@ -212,10 +215,34 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
             return templates.TemplateResponse(
                 request=request,
                 name="configure.html",
-                context={"title": "ConfiguraÃ§Ã£o local", "csrf_token": request.session["csrf_token"], "values": values, "calendar_keywords": str(form.get("calendar_keywords", "")), "errors": errors},
+                context={"title": "ConfiguraÃ§Ã£o local", "csrf_token": request.session["csrf_token"], "values": values, "calendar_keywords": str(form.get("calendar_keywords", "")), "google_client_id": str(form.get("google_client_id", "")), "google_credentials_configured": bool(getattr(application.state.calendar_provider, "client_secret", "")), "oauth_error": "", "errors": errors},
                 status_code=400,
             )
         auth_store.save_config(values)
+        client_id = str(form.get("google_client_id", "")).strip()
+        client_secret = str(form.get("google_client_secret", "")).strip()
+        if client_id or client_secret:
+            if not client_id or not client_secret:
+                config = auth_store.config()
+                return templates.TemplateResponse(
+                    request=request,
+                    name="configure.html",
+                    context={
+                        "title": "Configuração local",
+                        "csrf_token": request.session["csrf_token"],
+                        "values": {field: str(config.get(field, "")) for field in REQUIRED_CONFIG_FIELDS},
+                        "calendar_keywords": ", ".join(config.get("calendar_keywords", [])),
+                        "google_client_id": client_id,
+                        "google_credentials_configured": bool(getattr(application.state.calendar_provider, "client_secret", "")),
+                        "oauth_error": "Informe o Client ID e o Client Secret juntos.",
+                        "errors": {},
+                    },
+                    status_code=400,
+                )
+            save_credentials = getattr(application.state.calendar_provider, "save_client_credentials", None)
+            if not callable(save_credentials):
+                raise HTTPException(status_code=503, detail="Este provedor de agenda não permite configurar credenciais pela interface.")
+            save_credentials(client_id, client_secret)
         if "calendar_keywords" in form:
             auth_store.save_calendar_keywords(
                 [part.strip() for part in str(form.get("calendar_keywords", "")).replace("\n", ",").split(",") if part.strip()]
