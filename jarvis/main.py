@@ -1,12 +1,10 @@
 """Application factory and HTTP entry point for Jarvis."""
 
 from pathlib import Path
-import hashlib
-import os
 import secrets
 
 from fastapi import BackgroundTasks, FastAPI, Request
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 from starlette.middleware.sessions import SessionMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -39,7 +37,6 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
         version="0.1.0",
     )
     application.state.auth_store = auth_store
-    application.state.instance_id = secrets.token_hex(4)
     application.state.logger = logger
     application.state.shutdown_callback = shutdown_callback
     application.state.conversation_service = ConversationService(model_provider if model_provider is not None else GeminiProvider())
@@ -102,7 +99,7 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
     async def require_local_login(request: Request, call_next):
         if request.method not in {"GET", "HEAD", "OPTIONS"} and request.url.path in {"/configure", "/logout"}:
             return await call_next(request)
-        if request.url.path.startswith("/static/") or request.url.path in {"/health", "/setup", "/login"}:
+        if request.url.path.startswith("/static/") or request.url.path in {"/health", "/setup", "/login", "/favicon.ico"}:
             return await call_next(request)
         if not auth_store.has_password():
             return RedirectResponse("/setup", status_code=303)
@@ -128,7 +125,6 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
         import secrets
 
         request.session["csrf_token"] = secrets.token_urlsafe(32)
-        logger.info("[CSRF-DIAG] event=issued route=/setup instance=%s pid=%s host=%s cookie_present=%s token_fp=%s", application.state.instance_id, os.getpid(), request.headers.get("host", ""), bool(request.cookies.get("jarvis_session")), _csrf_fingerprint(request.session["csrf_token"]))
         return templates.TemplateResponse(
             request=request,
             name="auth.html",
@@ -140,10 +136,7 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
         if auth_store.has_password():
             return RedirectResponse("/login", status_code=303)
         form = await request.form()
-        session_token = request.session.get("csrf_token")
-        submitted_token = form.get("csrf_token")
-        if not _valid_csrf_token(session_token, submitted_token):
-            logger.warning("[CSRF-DIAG] event=rejected route=/setup instance=%s pid=%s host=%s cookie_present=%s session_fp=%s submitted_fp=%s session_len=%s submitted_len=%s sec_fetch_site=%s origin_present=%s", application.state.instance_id, os.getpid(), request.headers.get("host", ""), bool(request.cookies.get("jarvis_session")), _csrf_fingerprint(session_token), _csrf_fingerprint(submitted_token), len(session_token) if isinstance(session_token, str) else -1, len(submitted_token) if isinstance(submitted_token, str) else -1, request.headers.get("sec-fetch-site", ""), bool(request.headers.get("origin")))
+        if not _valid_csrf_token(request.session.get("csrf_token"), form.get("csrf_token")):
             return JSONResponse({"detail": "Token CSRF inválido."}, status_code=403)
         password = str(form.get("password", ""))
         if len(password) < 12:
@@ -164,7 +157,6 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
         import secrets
 
         request.session["csrf_token"] = secrets.token_urlsafe(32)
-        logger.info("[CSRF-DIAG] event=issued route=/login instance=%s pid=%s host=%s cookie_present=%s token_fp=%s", application.state.instance_id, os.getpid(), request.headers.get("host", ""), bool(request.cookies.get("jarvis_session")), _csrf_fingerprint(request.session["csrf_token"]))
         return templates.TemplateResponse(
             request=request,
             name="auth.html",
@@ -174,10 +166,7 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
     @application.post("/login", name="login_password")
     async def login_password(request: Request):
         form = await request.form()
-        session_token = request.session.get("csrf_token")
-        submitted_token = form.get("csrf_token")
-        if not _valid_csrf_token(session_token, submitted_token):
-            logger.warning("[CSRF-DIAG] event=rejected route=/login instance=%s pid=%s host=%s cookie_present=%s session_fp=%s submitted_fp=%s session_len=%s submitted_len=%s sec_fetch_site=%s origin_present=%s", application.state.instance_id, os.getpid(), request.headers.get("host", ""), bool(request.cookies.get("jarvis_session")), _csrf_fingerprint(session_token), _csrf_fingerprint(submitted_token), len(session_token) if isinstance(session_token, str) else -1, len(submitted_token) if isinstance(submitted_token, str) else -1, request.headers.get("sec-fetch-site", ""), bool(request.headers.get("origin")))
+        if not _valid_csrf_token(request.session.get("csrf_token"), form.get("csrf_token")):
             return JSONResponse({"detail": "Token CSRF inválido."}, status_code=403)
         if not auth_store.verify_password(str(form.get("password", ""))):
             return templates.TemplateResponse(
@@ -285,6 +274,11 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
             },
         )
 
+    @application.get("/favicon.ico", include_in_schema=False)
+    async def favicon():
+        """Return an empty favicon response without redirecting auth pages."""
+        return Response(status_code=204)
+
     @application.get("/health", name="health")
     async def health():
         return {"status": "ok", "service": "jarvis"}
@@ -324,9 +318,3 @@ def _valid_csrf_token(session_token: object, submitted_token: object) -> bool:
 
 app = create_app()
 
- 
-def _csrf_fingerprint(value: object) -> str:
-    """Return a short, non-reversible diagnostic fingerprint without logging tokens."""
-    if not isinstance(value, str) or not value:
-        return "missing"
-    return hashlib.sha256(value.encode("utf-8")).hexdigest()[:12]
