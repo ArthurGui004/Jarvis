@@ -237,3 +237,24 @@ def test_same_site_form_submission_with_valid_csrf_is_allowed(tmp_path):
     )
     assert response.status_code == 303
     assert client.app.state.auth_store.has_password()
+
+
+
+def test_favicon_request_does_not_replace_setup_csrf_token(tmp_path):
+    client = local_client(create_app(data_dir=tmp_path / "jarvis"))
+    setup = client.get("/setup")
+    original_token = csrf_from(setup)
+
+    # Browsers request the favicon independently and follow redirects. It must
+    # not be redirected to /setup, which would replace the session's CSRF token.
+    favicon = client.get("/favicon.ico", follow_redirects=True)
+    assert favicon.status_code == 204
+    assert not favicon.history
+
+    response = client.post(
+        "/setup",
+        data={"password": "senha-local-segura-2026", "csrf_token": original_token},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert client.app.state.auth_store.has_password()
