@@ -34,7 +34,11 @@ Na interface, **Encerrar Jarvis** pede confirmação antes de desligar o servido
     py -3 -m venv .venv
     .venv\Scripts\python.exe -m pip install -r requirements.txt
 
-## Conectar o Google Agenda\n\nNa tela **Configurar pastas**, informe o OAuth Client ID e o Client Secret de um cliente OAuth criado no Google Cloud. O Jarvis guarda essas credenciais em `google_calendar_client.json` no diretório local de dados, com acesso restrito no sistema de arquivos; o arquivo não deve ser versionado. Configure no Google Cloud o URI de redirecionamento exibido pelo fluxo OAuth do Jarvis (`http://127.0.0.1:8000/api/calendar/oauth/callback`) e habilite a Google Calendar API. A permissão solicitada é somente leitura. Depois, use **Conectar Google Agenda** na interface.\n\n## Executar em desenvolvimento
+## Conectar o Google Agenda
+
+Na tela **Configurar pastas**, informe o OAuth Client ID e o Client Secret de um cliente OAuth criado no Google Cloud. O Jarvis guarda essas credenciais em `google_calendar_client.json` no diretório local de dados, com acesso restrito no sistema de arquivos; o arquivo não deve ser versionado. Configure no Google Cloud o URI de redirecionamento exibido pelo fluxo OAuth do Jarvis (`http://127.0.0.1:8000/api/calendar/oauth/callback`) e habilite a Google Calendar API. A permissão solicitada é somente leitura. Depois, use **Conectar Google Agenda** na interface.
+
+## Executar em desenvolvimento
 
 Com o ambiente virtual ativado:
 
@@ -50,7 +54,15 @@ Os testes usam a interface HTTP da aplicação e não dependem de serviços exte
 
 Os testes automatizados cobrem os contratos dos serviços, autenticação, CSRF, confirmação de ações, pesquisa e agenda com provedores simulados, além do launcher. O workflow do GitHub Actions executa `pytest` e `compileall` em cada pull request para `main`. A integração real com Gemini, pesquisa externa, Google OAuth, editores, microfone e launcher deve ser conferida manualmente no Windows.
 
-## Funcionalidades\n\n- Conversa estruturada com Gemini; o modelo classifica intenções, mas o backend valida e escolhe as ferramentas.\n- Pesquisa web com fontes, síntese dos trechos encontrados e salvamento automático em `99 - Jarvis/Pesquisas` no Obsidian. A síntese usa os excertos do mecanismo de busca; confira as fontes originais para contexto e atualização.\n- Consulta somente leitura da agenda dos próximos sete dias, com destaque por regras fixas e palavras-chave personalizadas.\n- Abrir projetos exige confirmação explícita. Pesquisa e leitura da agenda são ações livres e não pedem confirmação.\n- O servidor escuta apenas em `127.0.0.1`; credenciais, tokens e dados locais ficam fora do Git.\n\n## Estrutura do projeto
+## Funcionalidades
+
+- Conversa estruturada com Gemini; o modelo classifica intenções, mas o backend valida e escolhe as ferramentas.
+- Pesquisa web com fontes, síntese dos trechos encontrados e salvamento automático em `99 - Jarvis/Pesquisas` no Obsidian. A síntese usa os excertos do mecanismo de busca; confira as fontes originais para contexto e atualização.
+- Consulta somente leitura da agenda dos próximos sete dias, com destaque por regras fixas e palavras-chave personalizadas.
+- Abrir projetos exige confirmação explícita. Pesquisa e leitura da agenda são ações livres e não pedem confirmação.
+- O servidor escuta apenas em `127.0.0.1`; credenciais, tokens e dados locais ficam fora do Git.
+
+## Estrutura do projeto
 
     jarvis/main.py
     jarvis/routers/projects.py
@@ -62,4 +74,18 @@ Os testes automatizados cobrem os contratos dos serviços, autenticação, CSRF,
     tests/
 
 Para concluir a validação da versão no Windows, siga a checklist abaixo e registre qualquer falha antes de fechar a issue principal.
-\n\n### Checklist manual no Windows\n\n- [ ] Instalar dependências a partir de `requirements-dev.txt`.\n- [ ] Iniciar com `iniciar-jarvis.bat`; verificar que a janela do terminal permanece aberta.\n- [ ] Executar o `.bat` novamente e confirmar que a instância existente é reutilizada.\n- [ ] Entrar, configurar as pastas e recarregar a tela para confirmar que as palavras-chave continuam preenchidas.\n- [ ] Pesquisar pelo chat e confirmar fontes e arquivo Markdown no Obsidian.\n- [ ] Conectar o Google Agenda e confirmar que eventos são lidos sem qualquer operação de escrita.\n- [ ] Abrir um projeto único e confirmar que nada abre antes da aprovação.\n- [ ] Criar nomes de projeto duplicados e selecionar o caminho correto no chat.\n- [ ] Testar VS Code e Antigravity instalados, inclusive caminhos com espaços.\n- [ ] Testar microfone, leitura em voz alta, cancelamento e confirmação por voz.\n- [ ] Fechar o navegador e confirmar que o backend continua ativo; encerrar pela interface e testar `Ctrl+C`.\n
+
+
+### Checklist manual no Windows
+
+- [ ] Instalar dependências a partir de `requirements-dev.txt`.
+- [ ] Iniciar com `iniciar-jarvis.bat`; verificar que a janela do terminal permanece aberta.
+- [ ] Executar o `.bat` novamente e confirmar que a instância existente é reutilizada.
+- [ ] Entrar, configurar as pastas e recarregar a tela para confirmar que as palavras-chave continuam preenchidas.
+- [ ] Pesquisar pelo chat e confirmar fontes e arquivo Markdown no Obsidian.
+- [ ] Conectar o Google Agenda e confirmar que eventos são lidos sem qualquer operação de escrita.
+- [ ] Abrir um projeto único e confirmar que nada abre antes da aprovação.
+- [ ] Criar nomes de projeto duplicados e selecionar o caminho correto no chat.
+- [ ] Testar VS Code e Antigravity instalados, inclusive caminhos com espaços.
+- [ ] Testar microfone, leitura em voz alta, cancelamento e confirmação por voz.
+- [ ] Fechar o navegador e confirmar que o backend continua ativo; encerrar pela interface e testar `Ctrl+C`.
