@@ -203,6 +203,37 @@ def test_gemini_sdk_schema_reaches_stub_transport_and_returns_valid_intent(tmp_p
     assert "additionalProperties" not in serialized_request
 
 
+def test_gemini_mixed_intent_is_schema_validated_and_does_not_dispatch(tmp_path, monkeypatch):
+    model_json = json.dumps({
+        "intent": "mixed",
+        "project_name": "",
+        "query": "",
+        "reply": "Posso executar somente a pesquisa? Reenvie essa parte separadamente.",
+    })
+
+    def fake_request(self, http_method, path, request_dict, http_options=None):
+        return _api_client.SdkHttpResponse(
+            headers={"content-type": "application/json"},
+            body=json.dumps({
+                "candidates": [{
+                    "content": {"parts": [{"text": model_json}], "role": "model"},
+                    "finishReason": "STOP",
+                }],
+            }),
+        )
+
+    monkeypatch.setattr(_api_client.BaseApiClient, "request", fake_request)
+    client = ready_client(tmp_path, GeminiProvider(api_key="test-only-key"))
+
+    response = post_message(client, "Pesquise sobre segurança e depois envie um e-mail.")
+
+    assert response.status_code == 200
+    assert response.json()["intent"] == "mixed"
+    assert response.json()["tool"] is None
+    assert response.json().get("pending_action") is None
+    assert client.get("/api/conversation/pending").json() == {"pending_action": None}
+
+
 def test_invalid_gemini_sdk_response_returns_422(tmp_path, monkeypatch):
     model_json = json.dumps({
         "intent": "open_project",
