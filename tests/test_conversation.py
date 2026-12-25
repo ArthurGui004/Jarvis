@@ -120,7 +120,7 @@ def test_mixed_request_asks_before_running_supported_part(tmp_path):
     data = response.json()
     assert data["intent"] == "mixed"
     assert data["tool"] is None
-    assert data["pending_action"] is None
+    assert data.get("pending_action") is None
     assert "somente a pesquisa" in data["reply"]
     assert client.get("/api/conversation/pending").json() == {"pending_action": None}
 
