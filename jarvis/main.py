@@ -86,15 +86,13 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
         if cross_site and not oauth_callback_navigation:
             return JSONResponse({"detail": "Origem nÃ£o permitida."}, status_code=403)
 
-        if request.method not in {"GET", "HEAD", "OPTIONS"} and request.url.path in {"/setup", "/login", "/configure", "/logout"}:
-            form = await request.form()
-            request.state.form_data = form
-            if not _valid_csrf_token(request.session.get("csrf_token"), form.get("csrf_token")):
-                return JSONResponse({"detail": "Token CSRF invÃ¡lido."}, status_code=403)
-        elif request.method not in {"GET", "HEAD", "OPTIONS"}:
+        # Form CSRF validation happens inside each endpoint. Parsing request.form()
+        # in BaseHTTPMiddleware can consume the ASGI request stream before FastAPI
+        # handles the route, causing browser submissions to lose their form data.
+        if request.method not in {"GET", "HEAD", "OPTIONS"} and request.url.path not in {"/setup", "/login", "/configure", "/logout"}:
             token = request.headers.get("x-csrf-token")
-            if not token or token != request.session.get("csrf_token"):
-                return JSONResponse({"detail": "Token CSRF invÃ¡lido."}, status_code=403)
+            if not token or not _valid_csrf_token(request.session.get("csrf_token"), token):
+                return JSONResponse({"detail": "Token CSRF inválido."}, status_code=403)
         return await call_next(request)
 
     @application.middleware("http")
@@ -137,9 +135,9 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
     async def setup_password(request: Request):
         if auth_store.has_password():
             return RedirectResponse("/login", status_code=303)
-        form = request.state.form_data
+        form = await request.form()
         if not _valid_csrf_token(request.session.get("csrf_token"), form.get("csrf_token")):
-            return JSONResponse({"detail": "Token CSRF invÃ¡lido."}, status_code=403)
+            return JSONResponse({"detail": "Token CSRF inválido."}, status_code=403)
         password = str(form.get("password", ""))
         if len(password) < 12:
             return templates.TemplateResponse(
@@ -167,9 +165,9 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
 
     @application.post("/login", name="login_password")
     async def login_password(request: Request):
-        form = request.state.form_data
+        form = await request.form()
         if not _valid_csrf_token(request.session.get("csrf_token"), form.get("csrf_token")):
-            return JSONResponse({"detail": "Token CSRF invÃ¡lido."}, status_code=403)
+            return JSONResponse({"detail": "Token CSRF inválido."}, status_code=403)
         if not auth_store.verify_password(str(form.get("password", ""))):
             return templates.TemplateResponse(
                 request=request,
@@ -204,9 +202,9 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
 
     @application.post("/configure", name="save_configuration")
     async def save_configuration(request: Request):
-        form = request.state.form_data
+        form = await request.form()
         if not _valid_csrf_token(request.session.get("csrf_token"), form.get("csrf_token")):
-            return JSONResponse({"detail": "Token CSRF invÃ¡lido."}, status_code=403)
+            return JSONResponse({"detail": "Token CSRF inválido."}, status_code=403)
         if not request.session.get("authenticated"):
             return RedirectResponse("/login", status_code=303)
         values = {field: str(form.get(field, "")) for field in REQUIRED_CONFIG_FIELDS}
@@ -251,9 +249,9 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
 
     @application.post("/logout", name="logout")
     async def logout(request: Request):
-        form = request.state.form_data
+        form = await request.form()
         if not _valid_csrf_token(request.session.get("csrf_token"), form.get("csrf_token")):
-            return JSONResponse({"detail": "Token CSRF invÃ¡lido."}, status_code=403)
+            return JSONResponse({"detail": "Token CSRF inválido."}, status_code=403)
         if not request.session.get("authenticated"):
             return RedirectResponse("/login", status_code=303)
         request.session.clear()
