@@ -36,7 +36,7 @@ Na interface, **Encerrar Jarvis** pede confirmação antes de desligar o servido
 
 ## Conectar o Google Agenda
 
-Na tela **Configurar pastas**, informe o OAuth Client ID e o Client Secret de um cliente OAuth criado no Google Cloud. O Jarvis guarda essas credenciais em `google_calendar_client.json` no diretório local de dados, com acesso restrito no sistema de arquivos; o arquivo não deve ser versionado. Configure no Google Cloud o URI de redirecionamento exibido pelo fluxo OAuth do Jarvis (`http://127.0.0.1:8000/api/calendar/oauth/callback`) e habilite a Google Calendar API. A permissão solicitada é somente leitura. Depois, use **Conectar Google Agenda** na interface.
+Na tela **Configurar pastas**, informe o OAuth Client ID e o Client Secret de um cliente OAuth criado no Google Cloud. O Jarvis guarda essas credenciais em `google_calendar_client.json` no diretório local de dados e o arquivo é ignorado pelo Git. Configure no Google Cloud este URI de redirecionamento (`http://127.0.0.1:8000/api/calendar/oauth/callback`) e habilite a Google Calendar API. A permissão solicitada é somente leitura. Depois, use **Conectar Google Agenda** na interface.
 
 ## Executar em desenvolvimento
 
