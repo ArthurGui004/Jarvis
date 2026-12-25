@@ -26,6 +26,43 @@ function addMessage(label, text, kind) {
   messages?.append(item);
 }
 
+function showProjectChoices(matches) {
+  const container = document.createElement('section');
+  container.className = 'project-choices';
+  const heading = document.createElement('strong');
+  heading.textContent = 'Escolha o projeto pelo caminho:';
+  container.append(heading);
+  for (const match of matches) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'project-choice';
+    button.textContent = `${match.name} — ${match.path}`;
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      try {
+        const response = await fetch('/api/projects/open', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-csrf-token': csrf },
+          body: JSON.stringify({ name: match.name, path: match.path }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || 'Não foi possível preparar a abertura.');
+        pendingId = data.pending_action.id;
+        pendingPanel.hidden = false;
+        document.querySelector('#action-description').textContent = data.pending_action.description;
+        document.querySelector('#action-target').textContent = JSON.stringify(data.pending_action.target);
+        document.querySelector('#action-status').textContent = 'Confira o projeto e confirme para abrir.';
+        container.remove();
+      } catch (error) {
+        button.disabled = false;
+        setVoiceStatus('error', error.message || 'Falha ao selecionar o projeto.');
+      }
+    });
+    container.append(button);
+  }
+  messages?.append(container);
+}
+
 function speakReply(text) {
   if (!('speechSynthesis' in window) || !window.SpeechSynthesisUtterance) return false;
   window.speechSynthesis.cancel();
@@ -106,7 +143,10 @@ async function submitMessage(text) {
       document.querySelector('#action-description').textContent = data.pending_action.description;
       document.querySelector('#action-target').textContent = JSON.stringify(data.pending_action.target);
     } else if (data.project_error) {
-      addMessage('Jarvis', `${data.project_error} ${JSON.stringify(data.project_matches || [])}`, 'assistant');
+      addMessage('Jarvis', data.project_error, 'assistant');
+      if (Array.isArray(data.project_matches) && data.project_matches.length > 1) {
+        showProjectChoices(data.project_matches);
+      }
     }
     if (!speakReply(data.reply)) setVoiceStatus('idle', 'Resposta exibida. Áudio não disponível neste navegador.');
     else setVoiceStatus('idle', 'Resposta pronta. Você pode continuar por voz ou texto.');
