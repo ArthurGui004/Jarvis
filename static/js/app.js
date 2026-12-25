@@ -26,6 +26,33 @@ function addMessage(label, text, kind) {
   messages?.append(item);
 }
 
+function showResearchSources(sources) {
+  if (!Array.isArray(sources) || !sources.length) return;
+  const section = document.createElement('section');
+  section.className = 'research-sources';
+  const heading = document.createElement('strong');
+  heading.textContent = 'Fontes consultadas';
+  const list = document.createElement('ul');
+  for (const source of sources) {
+    if (!source || typeof source.title !== 'string' || typeof source.url !== 'string') continue;
+    let parsed;
+    try { parsed = new URL(source.url); } catch { continue; }
+    if (parsed.protocol !== 'https:') continue;
+    const item = document.createElement('li');
+    const link = document.createElement('a');
+    link.href = parsed.href;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = source.title;
+    item.append(link);
+    list.append(item);
+  }
+  if (list.childElementCount) {
+    section.append(heading, list);
+    messages?.append(section);
+  }
+}
+
 function showProjectChoices(matches) {
   const container = document.createElement('section');
   container.className = 'project-choices';
@@ -137,6 +164,7 @@ async function submitMessage(text) {
     if (!response.ok) throw new Error(data.detail || 'Não foi possível processar a mensagem.');
     lastFailedMessage = null;
     addMessage('Jarvis', data.reply, 'assistant');
+    if (data.research?.sources) showResearchSources(data.research.sources);
     if (data.pending_action) {
       pendingId = data.pending_action.id;
       pendingPanel.hidden = false;
