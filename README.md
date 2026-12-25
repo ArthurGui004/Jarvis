@@ -60,6 +60,7 @@ Os testes automatizados cobrem os contratos dos serviços, autenticação, CSRF,
 - Pesquisa web com fontes, síntese dos trechos encontrados e salvamento automático em `99 - Jarvis/Pesquisas` no Obsidian. A síntese usa os excertos do mecanismo de busca; confira as fontes originais para contexto e atualização.
 - Consulta somente leitura da agenda dos próximos sete dias, com destaque por regras fixas e palavras-chave personalizadas.
 - Abrir projetos exige confirmação explícita. Pesquisa e leitura da agenda são ações livres e não pedem confirmação.
+- Pedidos mistos que combinem uma ferramenta permitida com uma ação fora do escopo são interrompidos para perguntar se o Dono deseja executar somente a parte permitida; nada é executado nesse primeiro turno.
 - O servidor escuta apenas em `127.0.0.1`; credenciais, tokens e dados locais ficam fora do Git.
 
 ## Estrutura do projeto
