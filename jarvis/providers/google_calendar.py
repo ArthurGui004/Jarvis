@@ -23,8 +23,34 @@ class GoogleCalendarProvider:
     def __init__(self, data_dir: Path, client_id: str | None = None, client_secret: str | None = None):
         self.data_dir = data_dir
         self.token_path = data_dir / "google_calendar_token.json"
-        self.client_id = client_id or os.getenv("GOOGLE_CALENDAR_CLIENT_ID", "").strip()
-        self.client_secret = client_secret or os.getenv("GOOGLE_CALENDAR_CLIENT_SECRET", "").strip()
+        self.credentials_path = data_dir / "google_calendar_client.json"
+        stored = self._read_credentials()
+        self.client_id = client_id or os.getenv("GOOGLE_CALENDAR_CLIENT_ID", "").strip() or str(stored.get("client_id", ""))
+        self.client_secret = client_secret or os.getenv("GOOGLE_CALENDAR_CLIENT_SECRET", "").strip() or str(stored.get("client_secret", ""))
+
+    def _read_credentials(self) -> dict[str, object]:
+        try:
+            value = json.loads(self.credentials_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError, json.JSONDecodeError):
+            return {}
+        return value if isinstance(value, dict) else {}
+
+    def save_client_credentials(self, client_id: str, client_secret: str) -> None:
+        client_id = client_id.strip()
+        client_secret = client_secret.strip()
+        if not client_id or not client_secret:
+            raise ValueError("Informe o Client ID e o Client Secret.")
+        self.data_dir.mkdir(parents=True, exist_ok=True)
+        self.credentials_path.write_text(
+            json.dumps({"client_id": client_id, "client_secret": client_secret}) + "\\n",
+            encoding="utf-8",
+        )
+        try:
+            self.credentials_path.chmod(0o600)
+        except OSError:
+            pass
+        self.client_id = client_id
+        self.client_secret = client_secret
 
     def authorization_url(self, redirect_uri: str, state: str) -> str:
         self._require_client_credentials()
