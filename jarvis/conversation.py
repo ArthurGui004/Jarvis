@@ -22,6 +22,7 @@ ALLOWED_TOOLS = {
 REQUIRED_PARAMETERS = {
     "chat": set(),
     "unsupported": set(),
+    "mixed": set(),
     "open_project": {"project_name"},
     "research": {"query"},
     "calendar": {"query"},
@@ -39,7 +40,7 @@ class ModelIntent(BaseModel):
 
     model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
 
-    intent: Literal["chat", "open_project", "research", "calendar", "unsupported"]
+    intent: Literal["chat", "open_project", "research", "calendar", "mixed", "unsupported"]
     parameters: dict[str, str]
     reply: str = Field(min_length=1, max_length=2000)
 
