@@ -23,6 +23,13 @@
         <label for="calendar_keywords">Palavras-chave para destacar eventos</label>
         <input id="calendar_keywords" name="calendar_keywords" type="text" value="{{ calendar_keywords | default('') }}" autocomplete="off" placeholder="ex.: entrevista, aniversário">
         <small>Separe por vírgula. Prova, prazo, DeMolay e cores vermelha/verde são regras fixas. As palavras salvas são carregadas ao abrir esta tela.</small>
+        <h2>Google Agenda (opcional)</h2>
+        <p>Informe as credenciais OAuth do aplicativo criado no Google Cloud. Elas ficam no diretório local de dados do Jarvis, fora do repositório.</p>
+        <label for="google_client_id">Google OAuth Client ID</label>
+        <input id="google_client_id" name="google_client_id" type="text" value="{{ google_client_id | default('') }}" autocomplete="off">
+        <label for="google_client_secret">Google OAuth Client Secret</label>
+        <input id="google_client_secret" name="google_client_secret" type="password" value="" autocomplete="new-password" placeholder="{% if google_credentials_configured %}Já configurado — deixe vazio para manter{% else %}Cole o Client Secret{% endif %}">
+        {% if oauth_error %}<p class="auth-error" role="alert">{{ oauth_error }}</p>{% endif %}
         <button type="submit">Salvar configuração</button>
       </form>
     </section>
