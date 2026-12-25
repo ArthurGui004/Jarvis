@@ -212,3 +212,28 @@ def test_local_secrets_and_config_are_ignored_by_git():
     for filename in (".env", "config.json", "auth.json", "google_calendar_token.json"):
         result = subprocess.run(["git", "check-ignore", "-q", filename], cwd=root, check=False)
         assert result.returncode == 0, f"{filename} is not ignored by Git"
+
+
+def test_setup_form_csrf_rejects_mismatched_token(tmp_path):
+    client = local_client(create_app(data_dir=tmp_path / "jarvis"))
+    setup = client.get("/setup")
+    response = client.post(
+        "/setup",
+        data={"password": "senha-local-segura-2026", "csrf_token": "token-de-outra-sessao"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 403
+    assert not client.app.state.auth_store.auth_path.exists()
+
+
+def test_same_site_form_submission_with_valid_csrf_is_allowed(tmp_path):
+    client = local_client(create_app(data_dir=tmp_path / "jarvis"))
+    setup = client.get("/setup")
+    response = client.post(
+        "/setup",
+        data={"password": "senha-local-segura-2026", "csrf_token": csrf_from(setup)},
+        headers={"sec-fetch-site": "same-site"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert client.app.state.auth_store.has_password()
