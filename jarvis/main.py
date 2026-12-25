@@ -13,6 +13,7 @@ from jarvis.diagnostics import configure_logging, log_error
 from jarvis.conversation import ActionConfirmationService, ConversationService, NoopActionExecutor
 from jarvis.providers.base import ModelProvider
 from jarvis.providers.gemini import GeminiProvider
+from jarvis.providers.duckduckgo_research import DuckDuckGoResearchProvider
 from jarvis.research_service import ResearchService
 from jarvis.calendar_service import CalendarService
 from jarvis.providers.calendar_base import CalendarProvider
@@ -42,11 +43,12 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
     application.state.project_service = ProjectService(lambda: Path(str(auth_store.config().get("projects_dir", ""))))
     effective_executor = action_executor or ProjectActionExecutor(application.state.project_service, NoopActionExecutor())
     application.state.action_confirmation_service = ActionConfirmationService(effective_executor)
-    application.state.research_provider = research_provider
+    effective_research_provider = research_provider if research_provider is not None else DuckDuckGoResearchProvider()
+    application.state.research_provider = effective_research_provider
     application.state.research_service = ResearchService(
-        research_provider,
+        effective_research_provider,
         lambda: Path(str(auth_store.config().get("obsidian_dir", settings.data_dir))),
-    ) if research_provider else None
+    )
     application.state.calendar_provider = calendar_provider if calendar_provider is not None else GoogleCalendarProvider(settings.data_dir)
     application.state.calendar_service = CalendarService(application.state.calendar_provider, lambda: auth_store.config().get("calendar_keywords", []))
 
@@ -192,6 +194,10 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
                 "title": "ConfiguraÃ§Ã£o local",
                 "csrf_token": request.session["csrf_token"],
                 "values": {field: str(config.get(field, "")) for field in REQUIRED_CONFIG_FIELDS},
+                "calendar_keywords": ", ".join(config.get("calendar_keywords", [])),
+                "google_client_id": getattr(application.state.calendar_provider, "client_id", ""),
+                "google_credentials_configured": bool(getattr(application.state.calendar_provider, "client_id", "") and getattr(application.state.calendar_provider, "client_secret", "")),
+                "oauth_error": "",
                 "errors": {},
             },
         )
@@ -209,10 +215,34 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
             return templates.TemplateResponse(
                 request=request,
                 name="configure.html",
-                context={"title": "ConfiguraÃ§Ã£o local", "csrf_token": request.session["csrf_token"], "values": values, "errors": errors},
+                context={"title": "ConfiguraÃ§Ã£o local", "csrf_token": request.session["csrf_token"], "values": values, "calendar_keywords": str(form.get("calendar_keywords", "")), "google_client_id": str(form.get("google_client_id", "")), "google_credentials_configured": bool(getattr(application.state.calendar_provider, "client_secret", "")), "oauth_error": "", "errors": errors},
                 status_code=400,
             )
         auth_store.save_config(values)
+        client_id = str(form.get("google_client_id", "")).strip()
+        client_secret = str(form.get("google_client_secret", "")).strip()
+        if client_id or client_secret:
+            if not client_id or not client_secret:
+                config = auth_store.config()
+                return templates.TemplateResponse(
+                    request=request,
+                    name="configure.html",
+                    context={
+                        "title": "Configuração local",
+                        "csrf_token": request.session["csrf_token"],
+                        "values": {field: str(config.get(field, "")) for field in REQUIRED_CONFIG_FIELDS},
+                        "calendar_keywords": ", ".join(config.get("calendar_keywords", [])),
+                        "google_client_id": client_id,
+                        "google_credentials_configured": bool(getattr(application.state.calendar_provider, "client_secret", "")),
+                        "oauth_error": "Informe o Client ID e o Client Secret juntos.",
+                        "errors": {},
+                    },
+                    status_code=400,
+                )
+            save_credentials = getattr(application.state.calendar_provider, "save_client_credentials", None)
+            if not callable(save_credentials):
+                raise HTTPException(status_code=503, detail="Este provedor de agenda não permite configurar credenciais pela interface.")
+            save_credentials(client_id, client_secret)
         if "calendar_keywords" in form:
             auth_store.save_calendar_keywords(
                 [part.strip() for part in str(form.get("calendar_keywords", "")).replace("\n", ",").split(",") if part.strip()]

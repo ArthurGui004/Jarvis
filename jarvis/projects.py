@@ -61,21 +61,28 @@ class ProjectService:
 
     @staticmethod
     def find_editor() -> str | None:
-        for name in ("code", "code.cmd", "antigravity"):
-            found = shutil.which(name)
-            if found:
-                return found
         if os.name == "nt":
             for root in (os.getenv("LOCALAPPDATA", ""), os.getenv("ProgramFiles", "")):
                 if root:
-                    for relative in (r"Programs\Microsoft VS Code\Code.exe", r"Antigravity\Antigravity.exe"):
+                    for relative in (
+                        r"Programs\Microsoft VS Code\Code.exe",
+                        r"Programs\Antigravity\Antigravity.exe",
+                        r"Antigravity\Antigravity.exe",
+                    ):
                         path = Path(root) / relative
                         if path.is_file():
                             return str(path)
+        for name in ("code", "antigravity", "code.cmd"):
+            found = shutil.which(name)
+            if found:
+                return found
         return None
 
     @staticmethod
     def _launch_editor(editor: str, project: Path) -> None:
+        if os.name == "nt" and Path(editor).suffix.casefold() in {".cmd", ".bat"}:
+            subprocess.Popen(["cmd.exe", "/d", "/c", editor, str(project)], close_fds=True)
+            return
         subprocess.Popen([editor, str(project)], close_fds=True)
 
 

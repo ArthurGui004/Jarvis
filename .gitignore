@@ -157,6 +157,7 @@ activemq-data/
 config.json
 auth.json
 google_calendar_token.json
+google_calendar_client.json
 .config.json.*
 .venv
 env/

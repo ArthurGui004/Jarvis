@@ -106,6 +106,25 @@ def test_invalid_or_unsupported_model_intent_is_rejected(tmp_path, model_output)
     assert response.status_code == 422
 
 
+def test_mixed_request_asks_before_running_supported_part(tmp_path):
+    provider = FakeModelProvider(json.dumps({
+        "intent": "mixed",
+        "parameters": {},
+        "reply": "Posso executar somente a pesquisa sobre o tema solicitado? Se sim, envie esse pedido separadamente.",
+    }))
+    client = ready_client(tmp_path, provider)
+
+    response = post_message(client, "Pesquise sobre segurança e depois envie um e-mail.")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["intent"] == "mixed"
+    assert data["tool"] is None
+    assert data.get("pending_action") is None
+    assert "somente a pesquisa" in data["reply"]
+    assert client.get("/api/conversation/pending").json() == {"pending_action": None}
+
+
 def test_conversation_is_gated_by_authentication_and_configuration(tmp_path):
     client = TestClient(create_app(data_dir=tmp_path / "jarvis", model_provider=FakeModelProvider("{}")), base_url="http://127.0.0.1")
     response = client.post("/api/conversation", json={"message": "oi"}, follow_redirects=False)
@@ -182,6 +201,37 @@ def test_gemini_sdk_schema_reaches_stub_transport_and_returns_valid_intent(tmp_p
     assert "responseSchema" in serialized_request or "response_schema" in serialized_request
     assert "project_name" in serialized_request and "query" in serialized_request
     assert "additionalProperties" not in serialized_request
+
+
+def test_gemini_mixed_intent_is_schema_validated_and_does_not_dispatch(tmp_path, monkeypatch):
+    model_json = json.dumps({
+        "intent": "mixed",
+        "project_name": "",
+        "query": "",
+        "reply": "Posso executar somente a pesquisa? Reenvie essa parte separadamente.",
+    })
+
+    def fake_request(self, http_method, path, request_dict, http_options=None):
+        return _api_client.SdkHttpResponse(
+            headers={"content-type": "application/json"},
+            body=json.dumps({
+                "candidates": [{
+                    "content": {"parts": [{"text": model_json}], "role": "model"},
+                    "finishReason": "STOP",
+                }],
+            }),
+        )
+
+    monkeypatch.setattr(_api_client.BaseApiClient, "request", fake_request)
+    client = ready_client(tmp_path, GeminiProvider(api_key="test-only-key"))
+
+    response = post_message(client, "Pesquise sobre segurança e depois envie um e-mail.")
+
+    assert response.status_code == 200
+    assert response.json()["intent"] == "mixed"
+    assert response.json()["tool"] is None
+    assert response.json().get("pending_action") is None
+    assert client.get("/api/conversation/pending").json() == {"pending_action": None}
 
 
 def test_invalid_gemini_sdk_response_returns_422(tmp_path, monkeypatch):
