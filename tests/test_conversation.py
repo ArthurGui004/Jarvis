@@ -106,6 +106,25 @@ def test_invalid_or_unsupported_model_intent_is_rejected(tmp_path, model_output)
     assert response.status_code == 422
 
 
+def test_mixed_request_asks_before_running_supported_part(tmp_path):
+    provider = FakeModelProvider(json.dumps({
+        "intent": "mixed",
+        "parameters": {},
+        "reply": "Posso executar somente a pesquisa sobre o tema solicitado? Se sim, envie esse pedido separadamente.",
+    }))
+    client = ready_client(tmp_path, provider)
+
+    response = post_message(client, "Pesquise sobre segurança e depois envie um e-mail.")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["intent"] == "mixed"
+    assert data["tool"] is None
+    assert data["pending_action"] is None
+    assert "somente a pesquisa" in data["reply"]
+    assert client.get("/api/conversation/pending").json() == {"pending_action": None}
+
+
 def test_conversation_is_gated_by_authentication_and_configuration(tmp_path):
     client = TestClient(create_app(data_dir=tmp_path / "jarvis", model_provider=FakeModelProvider("{}")), base_url="http://127.0.0.1")
     response = client.post("/api/conversation", json={"message": "oi"}, follow_redirects=False)
