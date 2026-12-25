@@ -81,7 +81,7 @@ def create_app(*, data_dir: Path | None = None, session_secret: str | None = Non
             if parsed_origin.hostname not in {"127.0.0.1", "localhost", "::1"} or parsed_origin.netloc.lower() != request_host:
                 return JSONResponse({"detail": "Origem nÃ£o permitida."}, status_code=403)
 
-        cross_site = request.headers.get("sec-fetch-site", "").lower() in {"cross-site", "same-site"}
+        cross_site = request.headers.get("sec-fetch-site", "").lower() == "cross-site"
         oauth_callback_navigation = request.method == "GET" and request.url.path == "/api/calendar/oauth/callback"
         if cross_site and not oauth_callback_navigation:
             return JSONResponse({"detail": "Origem nÃ£o permitida."}, status_code=403)
