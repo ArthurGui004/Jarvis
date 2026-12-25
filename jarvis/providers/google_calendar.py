@@ -42,7 +42,7 @@ class GoogleCalendarProvider:
             raise ValueError("Informe o Client ID e o Client Secret.")
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.credentials_path.write_text(
-            json.dumps({"client_id": client_id, "client_secret": client_secret}) + "\\n",
+            json.dumps({"client_id": client_id, "client_secret": client_secret}) + chr(10),
             encoding="utf-8",
         )
         try:
